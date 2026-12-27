@@ -47,7 +47,7 @@ The last question matters most, because nothing else in the loop looks for an ab
 
 **A hand-in that can say no.** When the engineer finishes, the files are checked, along with any register and calculation sheet it names. A missing or broken file sends the work back, up to four times. Softer findings send it back at most once, because a text matcher can be wrong and a model that obeys a false alarm damages good work.
 
-**One independent checker.** The same model starts with an empty context and gets the assignment, the documents and the outputs. Commands that name the engineer's scripts are refused. That is a filter, not a wall: both share one container. A public rival entry showed why: its checker imported the designer's own model and could only agree with it.
+**One independent checker.** The same model starts with an empty context and gets the assignment, the documents and the outputs. A public rival entry showed why that matters: its checker imported the designer's own model and could only agree with it. Here, commands that name the engineer's scripts are refused. That is a filter, not a wall, because both share one container.
 
 ## Does the citation check work on real registers?
 

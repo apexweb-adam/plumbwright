@@ -1,6 +1,6 @@
 # plumbwright
 
-An agent harness for [Physical-Engineering's Last Exam](https://ple-bench.com/competition). A sponsored model does the engineering. Ordinary code then checks that every number it hands in leads back to a current clause of the project documents, and lists the requirements it forgot to register.
+An agent harness for [Physical-Engineering's Last Exam](https://ple-bench.com/competition). A sponsored model does the engineering. Ordinary code then checks that each row of its requirements register leads back to a current clause of the project documents, and lists the requirements it seems to have left out.
 
 ![A register with one missing row](figures/cover.png)
 
@@ -10,7 +10,7 @@ An agent harness for [Physical-Engineering's Last Exam](https://ple-bench.com/co
 python3 demo.py
 ```
 
-Python 3.11 or newer, nothing to install, no key, no network. The demo takes files that Gemini Helium delivered in a recorded run. Every cable size in them is right, and they score 0.386 because one requirement was applied but never registered. The checks name the clause; with that row added the same files score 1.000. It then breaks the register in five ways and shows what is caught. The same page is written to `demo/report.html`.
+Python 3.11 or newer, nothing to install, no key, no network. The demo takes files that Gemini Helium delivered in a recorded pilot run. Every cable size in them is right, and they score 0.386 because one requirement was applied but never registered. The checks name the clause; with that row added the same files score 1.000. It then breaks the register in five ways and shows what is caught. The same page is written to `demo/report.html`.
 
 ## How it works
 
@@ -24,7 +24,7 @@ Python 3.11 or newer, nothing to install, no key, no network. The demo takes fil
 | Units, documents, citations, file checks | `plumbwright/toolkit/` |
 | Prompts | `plumbwright/prompts.py` |
 
-The toolkit is also a command line that the model uses inside the task container. It is one file and needs only Python:
+The toolkit is also a command line that the model uses inside the task container. It is one file and needs only Python, plus any common PDF reader for PDF files:
 
 ```
 python3 -m plumbwright.toolkit index  --docs PROJECT          # documents, and which are superseded

@@ -65,10 +65,10 @@ def architecture() -> None:
             s.text(x + 22, y + 56 + 22 * i, line, 14, SOFT)
 
     box(40, 90, 300, 150, "Project documents", ["PDF, DOCX, XLSX, DXF, CSV, text", "Split into numbered clauses", "Superseded files are marked", "Nothing is sent to a model here"], GREY)
-    box(430, 90, 340, 150, "Engineer (sponsored model)", ["One conversation, shell and file tools", "Declares its output files early", "Reminded while a file is still missing", "Long conversations are shortened"], BLUE)
+    box(430, 90, 340, 150, "Engineer (sponsored model)", ["One conversation, shell and file tools", "Declares its output files early", "Reminded while no output exists yet", "Long conversations are shortened"], BLUE)
     box(860, 90, 300, 150, "Outputs folder", ["The deliverables the task asks for", "Requirements register", "Calculation sheets with units"], GREY)
-    box(430, 320, 340, 190, "Hand-in check (plain code)", ["Files exist, open and are finished", "Each cited clause exists and is current", "Each number and unit is in that clause", "Calculations are redone with units", "Requirements that no row cites are listed"], AQUA)
-    box(860, 320, 300, 190, "Checker (fresh context)", ["Sees the task, documents and outputs", "Cannot open the engineer's scripts", "Recomputes from the documents", "Reports only what it can show", "Runs once, on a fixed budget"], ORANGE)
+    box(430, 320, 340, 190, "Hand-in check (plain code)", ["Files exist, open, no error cells", "In the register the engineer names:", "each clause exists and is current,", "its numbers are there, gaps are listed", "Named calculations are redone with units"], AQUA)
+    box(860, 320, 300, 190, "Checker (fresh context)", ["Sees the task, documents and outputs", "Told and filtered off the scripts", "Recomputes from the documents", "Reports only what it can show", "Runs once, on a fixed budget"], ORANGE)
     s.line([(340, 165), (426, 165)], SOFT, 2, True)
     s.line([(770, 165), (856, 165)], SOFT, 2, True)
     s.line([(640, 240), (640, 316)], SOFT, 2, True)
@@ -105,7 +105,8 @@ def failures() -> None:
         top = y
         for row in [r for r in rows if r["band"] == band]:
             s.text(left - 12, y + 14, row["task"], 14, INK, "end")
-            s.rect(left, y + 2, max(2, (1 - row["reward"]) * scale), 16, colors.get(band, BLUE), 3)
+            if row["reward"] < 1:
+                s.rect(left, y + 2, (1 - row["reward"]) * scale, 16, colors.get(band, BLUE), 3)
             y += 26
         s.line([(left + scale + 14, top + 2), (left + scale + 22, top + 2), (left + scale + 22, y - 8), (left + scale + 14, y - 8)], SOFT, 1.5)
         middle = (top + y) / 2 - 4
@@ -134,7 +135,7 @@ def frontier() -> None:
     points = read("leaderboard.json")["points"]
     s = Svg(1200, 640)
     s.text(40, 44, "The model decides most of the score, and Neon is where the sponsored frontier ends", 22, weight=700)
-    s.text(40, 72, "Official leaderboard, 56 hidden tasks. One dot per harness. These are not plumbwright results.", 15, SOFT)
+    s.text(40, 72, "Official leaderboard, 56 hidden tasks. One dot per pair of model and harness. These are not plumbwright results.", 15, SOFT)
     x0, x1, y0, y1 = 90, 1000, 560, 110
     low, high = math.log10(0.05), math.log10(50)
 
@@ -147,7 +148,7 @@ def frontier() -> None:
         s.text(x0 - 12, y + 5, f"{v:.1f}", 13, SOFT, "end")
     for v in (0.1, 0.3, 1, 3, 10, 30):
         s.text(x0 + (math.log10(v) - low) / (high - low) * (x1 - x0), y0 + 24, f"${v:g}", 13, SOFT, "middle")
-    s.text((x0 + x1) / 2, y0 + 50, "model cost per task, logarithmic", 13, SOFT, "middle")
+    s.text((x0 + x1) / 2, y0 + 50, "model cost per task, logarithmic; two dots below $0.05 are drawn at $0.05", 13, SOFT, "middle")
     s.text(40, 98, "score", 13, SOFT)
     floor = y0 - 0.138 / 0.6 * (y0 - y1)
     s.line([(x0, floor), (x1, floor)], SOFT, 1.5, dash="5 5")

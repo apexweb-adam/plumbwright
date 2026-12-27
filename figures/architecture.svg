@@ -12,7 +12,7 @@
 <text x="452.0" y="120.0" font-size="17" fill="#191919" text-anchor="start" font-weight="700">Engineer (sponsored model)</text>
 <text x="452.0" y="146.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">One conversation, shell and file tools</text>
 <text x="452.0" y="168.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Declares its output files early</text>
-<text x="452.0" y="190.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Reminded while a file is still missing</text>
+<text x="452.0" y="190.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Reminded while no output exists yet</text>
 <text x="452.0" y="212.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Long conversations are shortened</text>
 <rect x="860.0" y="90.0" width="300.0" height="150.0" rx="8" fill="#ffffff" stroke="#b4b4b4" stroke-width="1.5"/>
 <rect x="860.0" y="90.0" width="7.0" height="150.0" rx="3" fill="#b4b4b4" stroke="none" stroke-width="1.5"/>
@@ -23,16 +23,16 @@
 <rect x="430.0" y="320.0" width="340.0" height="190.0" rx="8" fill="#ffffff" stroke="#00b894" stroke-width="1.5"/>
 <rect x="430.0" y="320.0" width="7.0" height="190.0" rx="3" fill="#00b894" stroke="none" stroke-width="1.5"/>
 <text x="452.0" y="350.0" font-size="17" fill="#191919" text-anchor="start" font-weight="700">Hand-in check (plain code)</text>
-<text x="452.0" y="376.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Files exist, open and are finished</text>
-<text x="452.0" y="398.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Each cited clause exists and is current</text>
-<text x="452.0" y="420.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Each number and unit is in that clause</text>
-<text x="452.0" y="442.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Calculations are redone with units</text>
-<text x="452.0" y="464.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Requirements that no row cites are listed</text>
+<text x="452.0" y="376.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Files exist, open, no error cells</text>
+<text x="452.0" y="398.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">In the register the engineer names:</text>
+<text x="452.0" y="420.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">each clause exists and is current,</text>
+<text x="452.0" y="442.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">its numbers are there, gaps are listed</text>
+<text x="452.0" y="464.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Named calculations are redone with units</text>
 <rect x="860.0" y="320.0" width="300.0" height="190.0" rx="8" fill="#ffffff" stroke="#f47230" stroke-width="1.5"/>
 <rect x="860.0" y="320.0" width="7.0" height="190.0" rx="3" fill="#f47230" stroke="none" stroke-width="1.5"/>
 <text x="882.0" y="350.0" font-size="17" fill="#191919" text-anchor="start" font-weight="700">Checker (fresh context)</text>
 <text x="882.0" y="376.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Sees the task, documents and outputs</text>
-<text x="882.0" y="398.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Cannot open the engineer&#x27;s scripts</text>
+<text x="882.0" y="398.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Told and filtered off the scripts</text>
 <text x="882.0" y="420.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Recomputes from the documents</text>
 <text x="882.0" y="442.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Reports only what it can show</text>
 <text x="882.0" y="464.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Runs once, on a fixed budget</text>

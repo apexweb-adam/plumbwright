@@ -71,9 +71,7 @@
 <text x="318.0" y="854.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">permission-to-operate-memo</text>
 <rect x="330.0" y="842.0" width="42.7" height="16.0" rx="3" fill="#257de0" stroke="none" stroke-width="1.5"/>
 <text x="318.0" y="880.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">backfeed-energization-reply</text>
-<rect x="330.0" y="868.0" width="2.0" height="16.0" rx="3" fill="#257de0" stroke="none" stroke-width="1.5"/>
 <text x="318.0" y="906.0" font-size="14" fill="#191919" text-anchor="end" font-weight="400">data-center-site-model</text>
-<rect x="330.0" y="894.0" width="2.0" height="16.0" rx="3" fill="#257de0" stroke="none" stroke-width="1.5"/>
 <polyline points="814.0,816.0 822.0,816.0 822.0,910.0 814.0,910.0" fill="none" stroke="#666666" stroke-width="1.5"/>
 <text x="836.0" y="862.0" font-size="16" fill="#191919" text-anchor="start" font-weight="700">0.18 points, 4 tasks</text>
 <text x="836.0" y="881.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">nearly full (over 0.9)</text>

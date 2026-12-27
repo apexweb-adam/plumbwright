@@ -4,7 +4,7 @@ Harness commit: `7cb97cd324703f885ed8d7a723162d4cd254f949`
 
 ![Cover](figures/cover.png)
 
-**Headline finding.** Without checks, five of 27 runs lost 60% of the score, all for the same reason. The design was right. One requirement had been applied and never entered in the register that the task asks for. With plumbwright's checks this happened in none of 23 runs, at about 1.6 times the cost.
+**Headline finding.** Without checks, five of 27 runs lost over 60% of the credit, all for the same reason. The design was right, but at least one requirement that had been applied was missing from the register the task asks for. In 23 runs with plumbwright's checks this never happened. On the same tasks, the checks raised the cost by 57% with Gemini Helium and 67% with Gemini 4 Neon.
 
 These runs are on five small tasks I wrote for this purpose, not on the PLE dev set. I had no signed access to the dev set and no Docker machine for the official runner. **This entry has no PLE score yet**, and I mark below what rests on Google's data and what rests on mine.
 
@@ -25,29 +25,29 @@ Google ships a full run with its submission template: the Pi agent on Claude Opu
 I began with the common belief that most zeros are plumbing: missing files, broken spreadsheets, wrong formats. The data disagreed.
 
 - Missing files cost 2.0 points of 14.75.
-- I ran my file checks over everything that was delivered. They found **no blocking defect**. A harness that only guarantees valid files would have gained nothing on those 27 tasks.
+- I ran my file checks over everything that was delivered. They found **no blocking defect** in the files of the other 27 tasks.
 - The largest loss, 6.26 points, sits in nine tasks that scored above 0 and up to 0.4. That is the range a design earns when it misses a hard requirement.
 
-The benchmark paper points the same way: Opus 5.5 in Claude Code meets 91% of the constraints, but only 41.3% of items meet every hard one. The points are in the last few requirements.
+The [benchmark paper](https://arxiv.org/abs/2610.30537) points the same way. On its co-authored tasks, Opus 5.5 in Claude Code meets 91% of the constraints, but only 41.3% of items meet every hard one. The points are in the last few requirements.
 
 ## What I built
 
 ![Architecture](figures/architecture.png)
 
-**One engineer.** A single conversation with a shell and file tools. There is no planning agent, because a strong model plans inside the loop and a second context costs money and loses detail. The engineer declares its output files early and is reminded when none exists.
+**One engineer.** A single conversation with a shell and file tools. There is no planning agent, because a strong model plans inside the loop and a second context costs money and loses detail. The engineer declares its output files early and is reminded while none of them exists.
 
-**Checks in ordinary code.** The harness puts one Python file into the task container. It needs no packages. It splits PDF, Word, Excel, CAD and text files into numbered clauses and marks superseded files. For each register row it then asks:
+**Checks in ordinary code.** The harness puts one Python file into the task container. It splits Word, Excel, CAD and text files into numbered clauses with nothing installed; for PDF it uses whichever common reader the container has. It marks superseded files. For each row of a register it then asks:
 
 - Does the document exist, and is it in force?
 - Does the clause exist?
-- Is each number in that clause, with that unit?
+- Is each number in that clause, and with that unit where the clause makes the unit clear?
 - Which clauses state a requirement that no row cites?
 
-The last question matters most, because nothing else in the loop notices an absence. No model takes part, so the answers are the same each time and cost nothing. The same tool recomputes calculation sheets with units: adding feet to metres converts, adding feet to pounds is an error.
+The last question matters most, because nothing else in the loop looks for an absence. It is skipped for documents with more than 40 requirements, such as a building code, where the list would be noise. No model takes part, so the answers are the same each time. The same tool recomputes calculation sheets with units: adding feet to metres converts, adding feet to pounds is an error.
 
-**A hand-in that can say no.** When the engineer finishes, the checks run on the files. A missing or broken file is returned. Softer findings are returned once, because a text matcher can be wrong and a model that obeys a false alarm damages good work.
+**A hand-in that can say no.** When the engineer finishes, the files are checked, along with any register and calculation sheet it names. A missing or broken file sends the work back, up to four times. Softer findings send it back at most once, because a text matcher can be wrong and a model that obeys a false alarm damages good work.
 
-**One independent checker.** The same model starts with an empty context and sees the assignment, the documents and the outputs. The engineer's scripts are off limits. A public rival entry showed why: its checker imported the designer's own model and could only agree with it.
+**One independent checker.** The same model starts with an empty context and gets the assignment, the documents and the outputs. Commands that name the engineer's scripts are refused. That is a filter, not a wall: both share one container. A public rival entry showed why: its checker imported the designer's own model and could only agree with it.
 
 ## Does the citation check work on real registers?
 
@@ -65,9 +65,9 @@ Eight tasks in Google's run delivered a register. I rebuilt their documents from
 
 A wrong clause escapes when it happens to contain the same number.
 
-**On real rows.** It flagged 208 rows. I drew 24 at random and read the clauses: 18 flags were right, none was wrong, and six could not be decided because the log shows only part of the document. The usual fault is a computed result cited as if the clause stated it. The labels came from the AI model that helped write the checker, so they are a sanity check, not an independent measurement.
+**On real rows.** For 813 rows the logs show text of the cited document. The check flagged 208 of them. I drew 24 at random and read the clauses: 18 flags were right, none was wrong, and six could not be decided because the log shows only part of the document. The usual fault is a computed result cited as if the clause stated it. The labels came from the AI model that helped write the checker, so they are a sanity check, not an independent measurement.
 
-**The uncomfortable part.** Traceable registers did not score better. The two cleanest, with 95% and 98% of decidable rows traced, belong to tasks that scored 0.286 and 0.316. Citing well is not designing well. The check removes one way to lose points and says nothing about whether the beam holds.
+**The uncomfortable part.** Traceable registers did not score better. The two cleanest, with 95% and 98% of those rows traced, belong to tasks that scored 0.286 and 0.316. Citing well is not designing well. The check removes one way to lose points and says nothing about whether the beam holds.
 
 ## Same harness, three models
 
@@ -75,16 +75,16 @@ Five tasks, graded by code that computes the right answer. *Bare* is the same lo
 
 | Model | Tasks | Bare score | Full score | Bare cost | Full cost |
 |---|---|---|---|---|---|
-| Gemini 4 Neon | 4 | 0.847 (8 runs) | 1.000 (4 runs) | $0.36 | $0.60 |
-| Gemini Helium | 5 | 0.959 (15 runs) | 1.000 (15 runs) | $0.15 | $0.24 |
-| Gemini 3.8 Flash | 2 | 0.389 (2 runs) | 1.000 (2 runs) | $0.36 | $0.38 |
+| Gemini 4 Neon | 4 | 0.847 (8 runs) | 1.000 (4 runs) | $0.356 | $0.596 |
+| Gemini Helium | 5 | 0.959 (15 runs) | 1.000 (15 runs) | $0.152 | $0.238 |
+| Gemini 3.8 Flash | 2 | 0.389 (2 runs) | 1.000 (2 runs) | $0.355 | $0.375 |
 
 ![Every run](figures/benchmark.png)
 
 What this supports:
 
 - **The failure crosses models.** All three forgot a register row. Neon, the strongest, forgot the same clause in both of its bare runs on the cable task.
-- **The checks remove it.** Five of 27 bare runs against none of 23 (one-sided p = 0.04).
+- **It did not occur with the checks on.** Five of 27 bare runs against none of 23 full ones (one-sided p = 0.04).
 
 What it does not support:
 
@@ -102,14 +102,14 @@ The public leaderboard shows that the model matters more than the wrapper. Among
 plumbwright spends on three things:
 
 - **The mechanical checks** cost no tokens themselves. The engineer spends some reading their output.
-- **The independent checker** takes a third of the full cost on Neon and Helium. It reported something in 3 of 23 runs, and no score shows that it helped. On tasks this easy there was little to find. If the dev set shows the same, it should be switched off, which is one setting.
+- **The independent checker** takes a third of the full cost on Neon and Helium. It reported something in 3 of 23 runs, and no score shows that it helped. In two Flash runs it ran out of time and so reported nothing, one of them the only full run that missed a hard requirement. On tasks this easy there was little to find. If the dev set shows the same, it should be switched off, which is one setting.
 - **Long conversations** are shortened into a handover the engineer writes for itself. My tasks were too short to trigger this, so its value is unmeasured.
 
 A spending limit and the task clock bound every loop. When either runs low, the engineer is told to close, and the files on disk are handed in.
 
 ## What surprised me
 
-**The gate hardly fired.** I expected the hand-in check to do the work. It returned 5 of 23 hand-ins and never for a blocking defect. The engineer had run the same tool on its own register before finishing. Giving a model a precise instrument, and saying what a missing row costs, seems to matter more than a gate at the end. I did not test the two apart.
+**The gate hardly fired.** I expected the hand-in check to do the work. It returned 5 of 23 hand-ins and never for a blocking defect. The registers were complete when they arrived. The engineer has the same tool while it works, and its instructions say what a missing row costs. My guess is that this matters more than a gate at the end, but I did not test the parts separately.
 
 **Strict matching breaks on real documents.** My first version flagged correct rows because real registers write "cl.1.1" or "1926.451(f)(6)", or name a file by half its title. Independent reviewers found defects in four consecutive rounds before the fifth passed. Each fix has a test for the planted error and one for correct work.
 
@@ -122,8 +122,8 @@ A spending limit and the task clock bound every loop. When either runs low, the 
 
 ## Try it
 
-`python3 demo.py` needs no key, no network and no packages. It takes files from a recorded Helium run in which every cable size is right and the score is 0.386. It names the missing clause, adds the row, and the same files score 1.000.
+`python3 demo.py` needs no key, no network and no packages. It takes files from a recorded Helium pilot run in which every cable size is right; today's grader gives them 0.386. It names the missing clause, adds the row, and the same files score 1.000.
 
 `BENCHMARKS.md` lists every run, including the ones that show no gain.
 
-*Text: CC BY 4.0. Code: Apache-2.0. No LLM judge was used for any plumbwright number above. An AI model, Claude Opus 5.6, wrote most of the code and this text.*
+*Text: CC BY 4.0. Code: Apache-2.0. Judge: none. All plumbwright scores come from deterministic graders. An AI model, Claude Opus 5.6, labelled the 24 sampled flags and wrote most of the code and this text.*

@@ -58,8 +58,8 @@ def main(path: Path) -> None:
         groups[run["model"], run["config"], run["task"]].append(run)
     for (model, config, task), some in sorted(groups.items()):
         missed = "; ".join(", ".join(r["missed"][:4]) + (f" and {len(r['missed']) - 4} more" if len(r["missed"]) > 4 else "") or "nothing" for r in some)
-        print(f"| {model} | {config} | {task} | {', '.join(f'{r['score']:g}' for r in some)} | {', '.join(f'{r['dollars']:.3f}' for r in some)} "
-              f"| {missed if any(r['missed'] for r in some) else ''} |")
+        scores, dollars = ", ".join(format(r["score"], "g") for r in some), ", ".join(format(r["dollars"], ".3f") for r in some)
+        print(f"| {model} | {config} | {task} | {scores} | {dollars} | {missed if any(r['missed'] for r in some) else ''} |")
     print(f"\nTotal: {len(runs)} runs, ${sum(r['dollars'] for r in runs):.2f}")
 
 

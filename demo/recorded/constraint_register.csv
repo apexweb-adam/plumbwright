@@ -1,0 +1,12 @@
+document,clause,requirement,value,unit
+EDS-4_Electrical_Design_Standard_Rev5.md,3.1,Copper conductor ampacity temperature rating from table T-1,75,deg C
+EDS-4_Electrical_Design_Standard_Rev5.md,3.2,Continuous load multiplier for uncorrected table ampacity,125,percent
+EDS-4_Electrical_Design_Standard_Rev5.md,3.4,Three-phase voltage drop formula factor (neglecting reactance),1.732,dimensionless
+EDS-4_Electrical_Design_Standard_Rev5.md,3.5,Minimum feeder conductor size,6,AWG
+RFI-112_Response.md,2,Maximum feeder voltage drop (overrides EDS-4 Rev 5 clause 3.4),2,percent
+T-2_T-3_Factors.md,T-2,Ambient temperature correction factor at 30 deg C,1.00,dimensionless
+T-2_T-3_Factors.md,T-2,Ambient temperature correction factor at 38 deg C,0.88,dimensionless
+T-2_T-3_Factors.md,T-2,Ambient temperature correction factor at 43 deg C,0.82,dimensionless
+T-2_T-3_Factors.md,T-3,Grouping adjustment factor for 1 to 3 conductors in one raceway,1.00,dimensionless
+T-2_T-3_Factors.md,T-3,Grouping adjustment factor for 4 to 6 conductors in one raceway,0.80,dimensionless
+T-2_T-3_Factors.md,T-3,Grouping adjustment factor for 7 to 9 conductors in one raceway,0.70,dimensionless

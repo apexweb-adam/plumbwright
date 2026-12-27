@@ -12,7 +12,6 @@ from dataclasses import replace
 from typing import Any
 
 import taskbridge
-
 from plumbwright import models, prompts, tools
 from plumbwright.agent import Agent, Budget
 from plumbwright.toolkit import bundle
@@ -189,7 +188,8 @@ class Task:
     async def designer_files(self) -> list[str]:
         """Files the engineer made outside the outputs. The checker may not open them."""
         _, text = await self.shell(
-            f"find {shlex.quote(tools.SEARCH)} {shlex.quote(self.docs)} {shlex.quote(tools.SCRATCH)} -xdev \\( -path /proc -o -path /sys -o -path /usr -o -path {posixpath.dirname(tools.PW)} \\) -prune -o "
+            f"find {shlex.quote(tools.SEARCH)} {shlex.quote(self.docs)} {shlex.quote(tools.SCRATCH)} -xdev "
+            f"\\( -path /proc -o -path /sys -o -path /usr -o -path {posixpath.dirname(tools.PW)} \\) -prune -o "
             f"-newer {tools.PW} -type f -size +0c "
             r"\( -name '*.py' -o -name '*.sh' -o -name '*.js' -o -name '*.ipynb' -o -name '*.md' -o -name '*.txt' -o -name '*.json' "
             r"-o -name '*.pkl' -o -name '*.csv' \) -print 2>/dev/null | head -400", 60)

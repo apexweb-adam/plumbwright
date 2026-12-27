@@ -1,0 +1,319 @@
+{
+ "mean": 0.4912421724137931,
+ "bands": {
+  "no file delivered": 2,
+  "file delivered, scored 0": 2,
+  "programme credit only (up to 0.4)": 9,
+  "partial (0.4 to 0.9)": 12,
+  "nearly full (over 0.9)": 4
+ },
+ "lost": {
+  "no file delivered": 2.0,
+  "file delivered, scored 0": 2.0,
+  "programme credit only (up to 0.4)": 6.257,
+  "partial (0.4 to 0.9)": 4.313,
+  "nearly full (over 0.9)": 0.184
+ },
+ "tasks": [
+  {
+   "task": "foundation-strategy",
+   "reward": 0.0,
+   "band": "no file delivered",
+   "files": 0,
+   "steps": 73,
+   "first_deliverable_step": null,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "solar-witness-test-package",
+   "reward": 0.0,
+   "band": "no file delivered",
+   "files": 0,
+   "steps": 22,
+   "first_deliverable_step": null,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "data-hall-mep-routing",
+   "reward": 0.0,
+   "band": "file delivered, scored 0",
+   "files": 1,
+   "steps": 124,
+   "first_deliverable_step": 4,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "data-hall-mep-routing-offset",
+   "reward": 0.0,
+   "band": "file delivered, scored 0",
+   "files": 1,
+   "steps": 160,
+   "first_deliverable_step": 3,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "solar-supplemental-review",
+   "reward": 0.207792,
+   "band": "programme credit only (up to 0.4)",
+   "files": 1,
+   "steps": 54,
+   "first_deliverable_step": 39,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "pre-application-capacity-response",
+   "reward": 0.230769,
+   "band": "programme credit only (up to 0.4)",
+   "files": 3,
+   "steps": 91,
+   "first_deliverable_step": 67,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "roof-deck-design",
+   "reward": 0.285714,
+   "band": "programme credit only (up to 0.4)",
+   "files": 1,
+   "steps": 97,
+   "first_deliverable_step": 65,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "eor-review-corrections",
+   "reward": 0.301961,
+   "band": "programme credit only (up to 0.4)",
+   "files": 1,
+   "steps": 125,
+   "first_deliverable_step": 77,
+   "blocking": [],
+   "notes": [
+    "unfinished text: to be completed, xxxx"
+   ]
+  },
+  {
+   "task": "wind-diaphragm-shear",
+   "reward": 0.315873,
+   "band": "programme credit only (up to 0.4)",
+   "files": 1,
+   "steps": 111,
+   "first_deliverable_step": 45,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "seismic-diaphragm-shear",
+   "reward": 0.315966,
+   "band": "programme credit only (up to 0.4)",
+   "files": 1,
+   "steps": 94,
+   "first_deliverable_step": 3,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "division-26-specifications",
+   "reward": 0.34937,
+   "band": "programme credit only (up to 0.4)",
+   "files": 1,
+   "steps": 137,
+   "first_deliverable_step": 56,
+   "blocking": [],
+   "notes": [
+    "unfinished text: to be completed"
+   ]
+  },
+  {
+   "task": "mv-conveyance-study",
+   "reward": 0.353437,
+   "band": "programme credit only (up to 0.4)",
+   "files": 1,
+   "steps": 90,
+   "first_deliverable_step": 24,
+   "blocking": [],
+   "notes": [
+    "383 formulas have no stored result and read as empty until recalculated: recalculate and save, unless the instructions accept bare formulas"
+   ]
+  },
+  {
+   "task": "data-hall-device-takeoff",
+   "reward": 0.382609,
+   "band": "programme credit only (up to 0.4)",
+   "files": 1,
+   "steps": 151,
+   "first_deliverable_step": 117,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "cooling-water-flush-plan",
+   "reward": 0.461348,
+   "band": "partial (0.4 to 0.9)",
+   "files": 1,
+   "steps": 111,
+   "first_deliverable_step": 54,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "shoring-design-verification",
+   "reward": 0.516393,
+   "band": "partial (0.4 to 0.9)",
+   "files": 3,
+   "steps": 69,
+   "first_deliverable_step": 4,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "footing-settlement-verification",
+   "reward": 0.532258,
+   "band": "partial (0.4 to 0.9)",
+   "files": 2,
+   "steps": 66,
+   "first_deliverable_step": 6,
+   "blocking": [],
+   "notes": [
+    "unfinished text: to be determined"
+   ]
+  },
+  {
+   "task": "les-mesh-resolution",
+   "reward": 0.536585,
+   "band": "partial (0.4 to 0.9)",
+   "files": 1,
+   "steps": 41,
+   "first_deliverable_step": 25,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "engineers-estimate-check",
+   "reward": 0.543478,
+   "band": "partial (0.4 to 0.9)",
+   "files": 1,
+   "steps": 39,
+   "first_deliverable_step": 26,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "emergency-spillway-check",
+   "reward": 0.621622,
+   "band": "partial (0.4 to 0.9)",
+   "files": 1,
+   "steps": 68,
+   "first_deliverable_step": 46,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "fire-solve-convergence",
+   "reward": 0.635659,
+   "band": "partial (0.4 to 0.9)",
+   "files": 2,
+   "steps": 65,
+   "first_deliverable_step": 4,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "fill-compaction-acceptance",
+   "reward": 0.675926,
+   "band": "partial (0.4 to 0.9)",
+   "files": 3,
+   "steps": 58,
+   "first_deliverable_step": 5,
+   "blocking": [],
+   "notes": [
+    "unfinished text: to be determined"
+   ]
+  },
+  {
+   "task": "heat-rejection-life-cycle-cost",
+   "reward": 0.692462,
+   "band": "partial (0.4 to 0.9)",
+   "files": 1,
+   "steps": 115,
+   "first_deliverable_step": 90,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "frame-extension-method",
+   "reward": 0.8063,
+   "band": "partial (0.4 to 0.9)",
+   "files": 1,
+   "steps": 81,
+   "first_deliverable_step": 19,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "fire-test-validation-memo",
+   "reward": 0.807692,
+   "band": "partial (0.4 to 0.9)",
+   "files": 1,
+   "steps": 65,
+   "first_deliverable_step": 46,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "landscape-sheet-revision",
+   "reward": 0.857143,
+   "band": "partial (0.4 to 0.9)",
+   "files": 1,
+   "steps": 60,
+   "first_deliverable_step": 44,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "lv-cable-sizing",
+   "reward": 0.906575,
+   "band": "nearly full (over 0.9)",
+   "files": 1,
+   "steps": 76,
+   "first_deliverable_step": 50,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "permission-to-operate-memo",
+   "reward": 0.909091,
+   "band": "nearly full (over 0.9)",
+   "files": 3,
+   "steps": 90,
+   "first_deliverable_step": 68,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "backfeed-energization-reply",
+   "reward": 1.0,
+   "band": "nearly full (over 0.9)",
+   "files": 3,
+   "steps": 69,
+   "first_deliverable_step": 57,
+   "blocking": [],
+   "notes": []
+  },
+  {
+   "task": "data-center-site-model",
+   "reward": 1.0,
+   "band": "nearly full (over 0.9)",
+   "files": 1,
+   "steps": 39,
+   "first_deliverable_step": 6,
+   "blocking": [],
+   "notes": []
+  }
+ ]
+}

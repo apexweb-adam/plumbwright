@@ -185,8 +185,8 @@ def split_sections(text: str) -> tuple[Section, ...]:
     parent = ""
     for number, line in enumerate(lines):
         match = HEADING.match(line)
-        if not match:
-            continue
+        if not match or re.search(r"\.{5,}\s*\w*\s*$", line):
+            continue  # The second case is a line of a table of contents.
         label, title, kind = match["label"], match["title"].strip(), (match["kind"] or "").lower()
         if not (kind or match["end"] or "." in label or "-" in label or label.startswith("(")):
             continue  # "12 anchors at ..." is a sentence or a table row, not clause 12.

@@ -116,10 +116,8 @@ def wall_truth(name: str) -> dict[str, float | str]:
     vertical = sum(w for w, _ in weights)
     resisting = sum(w * x for w, x in weights)
     eccentricity = base / 2 - (resisting - overturning) / vertical
-    if eccentricity <= base / 6:
-        bearing = vertical / base * (1 + 6 * eccentricity / base)
-    else:
-        bearing = 2 * vertical / (3 * (base / 2 - eccentricity))
+    whole_base = vertical / base * (1 + 6 * eccentricity / base)
+    bearing = whole_base if eccentricity <= base / 6 else 2 * vertical / (3 * (base / 2 - eccentricity))
     sliding, turning = mu * vertical / (soil_push + extra_push), resisting / overturning
     accepted = sliding >= 1.5 and turning >= 2.0 and bearing <= 3500 and eccentricity <= base / 6
     return {"fs_sliding": sliding, "fs_overturning": turning, "toe_pressure_psf": bearing, "eccentricity_ft": eccentricity,

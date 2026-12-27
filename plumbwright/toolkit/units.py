@@ -232,7 +232,7 @@ def parse_unit(text: str) -> Quantity | None:
     if not text or text in {"-", "--", "n/a", "N/A"}:
         return None
     if re.fullmatch(r"°?(deg)?\s?[FC]", text):
-        return Quantity(1.0, K)
+        return Quantity(1.0 if text[-1] == "C" else 5 / 9, K)
     try:
         return evaluate(text)
     except UnitError:

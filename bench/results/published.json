@@ -1,0 +1,137 @@
+{
+ "audits": [
+  {
+   "task": "cooling-water-flush-plan",
+   "reward": 0.461348,
+   "rows": 125,
+   "rows_with_document_text": 102,
+   "traced": 62,
+   "codes": {
+    "number-not-in-document": 93,
+    "unknown-document": 23,
+    "too-many-numbers": 1
+   },
+   "uncited": 9
+  },
+  {
+   "task": "eor-review-corrections",
+   "reward": 0.301961,
+   "rows": 102,
+   "rows_with_document_text": 70,
+   "traced": 48,
+   "codes": {
+    "superseded": 5,
+    "unknown-clause": 14,
+    "unknown-document": 32,
+    "number-not-in-document": 3
+   },
+   "uncited": 3
+  },
+  {
+   "task": "frame-extension-method",
+   "reward": 0.8063,
+   "rows": 191,
+   "rows_with_document_text": 166,
+   "traced": 127,
+   "codes": {
+    "number-in-other-clause": 11,
+    "number-not-in-document": 28,
+    "unknown-document": 25
+   },
+   "uncited": 27
+  },
+  {
+   "task": "heat-rejection-life-cycle-cost",
+   "reward": 0.692462,
+   "rows": 159,
+   "rows_with_document_text": 97,
+   "traced": 46,
+   "codes": {
+    "too-many-numbers": 2,
+    "number-not-in-document": 98,
+    "unit-mismatch": 4,
+    "unknown-document": 62,
+    "unknown-clause": 7
+   },
+   "uncited": 41
+  },
+  {
+   "task": "lv-cable-sizing",
+   "reward": 0.906575,
+   "rows": 237,
+   "rows_with_document_text": 199,
+   "traced": 149,
+   "codes": {
+    "unknown-document": 38,
+    "number-not-in-document": 13,
+    "unknown-clause": 30,
+    "number-in-other-clause": 7,
+    "superseded": 1
+   },
+   "uncited": 27
+  },
+  {
+   "task": "roof-deck-design",
+   "reward": 0.285714,
+   "rows": 98,
+   "rows_with_document_text": 89,
+   "traced": 82,
+   "codes": {
+    "unknown-document": 9,
+    "number-in-other-clause": 6,
+    "too-many-clauses": 1,
+    "number-not-in-document": 4
+   },
+   "uncited": 6
+  },
+  {
+   "task": "seismic-diaphragm-shear",
+   "reward": 0.315966,
+   "rows": 84,
+   "rows_with_document_text": 73,
+   "traced": 36,
+   "codes": {
+    "unknown-document": 11,
+    "unknown-clause": 22,
+    "number-not-in-document": 23,
+    "number-in-other-clause": 45,
+    "too-many-clauses": 4,
+    "too-many-numbers": 3
+   },
+   "uncited": 32
+  },
+  {
+   "task": "wind-diaphragm-shear",
+   "reward": 0.315873,
+   "rows": 116,
+   "rows_with_document_text": 100,
+   "traced": 100,
+   "codes": {
+    "unknown-document": 16
+   },
+   "uncited": 7
+  }
+ ],
+ "seeded": {
+  "wrong number": {
+   "tried": 131,
+   "caught": 130
+  },
+  "wrong clause": {
+   "tried": 215,
+   "caught": 172
+  },
+  "clause that does not exist": {
+   "tried": 359,
+   "caught": 359
+  },
+  "wrong unit": {
+   "tried": 79,
+   "caught": 56
+  },
+  "superseded document": {
+   "tried": 362,
+   "caught": 362
+  }
+ }
+}

@@ -1,0 +1,9 @@
+tag,size,corrected_ampacity_a,voltage_drop_pct,governing_check
+F-01,6,65.00,0.53,minimum_size
+F-02,1,114.40,1.11,continuous_125pct
+F-03,1,130.00,1.98,voltage_drop
+F-04,4/0,150.88,0.44,corrected_ampacity
+F-05,1/0,150.00,1.63,voltage_drop
+F-06,4/0,202.40,0.43,continuous_125pct and corrected_ampacity
+F-07,2,66.01,1.22,corrected_ampacity
+F-08,350,310.00,1.68,voltage_drop

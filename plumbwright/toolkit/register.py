@@ -23,6 +23,13 @@ COLUMNS = {
 }
 WORD = re.compile(r"[a-z0-9]+")
 COMMON = {"the", "of", "and", "for", "rev", "revision", "pdf", "docx", "xlsx", "md", "txt", "a", "to", "in", "project", "library"}
+SPELLED = {word: str(n) for n, word in enumerate(
+    ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"))}
+SPELLED_WORD = re.compile(rf"\b(?:{'|'.join(SPELLED)})\b", re.I)
+FRACTIONS = {"½": "1/2", "¼": "1/4", "¾": "3/4", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8"}
+MIXED = re.compile(r"(?<![\w./])(\d+)[ -]([1357]|1[135])/(2|4|8|16)(?![\w/])")
+# The first number-like name in a title: "CX-02", "29 CFR 1926.1408", "UFC 3-301-01", "23 25 16".
+DOCUMENT_NUMBER = re.compile(r"\b(?:[A-Za-z]{1,6}[- ]?)?\d+[A-Za-z]?(?:(?:\s+CFR\s+|[-. ])\d+)*\b")
 
 
 class Finding(NamedTuple):
@@ -54,13 +61,25 @@ def columns(header: list[str]) -> dict[str, int]:
 
 
 def numbers(text: str) -> list[float]:
-    return [float(m.group().replace(",", "")) for m in NUMBER.finditer(NAMES.sub(" ", text))]
+    return [float(m.group().replace(",", "")) for m in NUMBER.finditer(NAMES.sub(" ", _plain(text)))]
+
+
+@lru_cache(maxsize=4096)
+def _plain(text: str) -> str:
+    """`FIVE sizes` reads as `5 sizes`, `9 1/2 in` as `9.5 in`, and `kips per square foot` as `kips/ft^2`."""
+    for sign, fraction in FRACTIONS.items():
+        text = text.replace(sign, f" {fraction}")
+    text = MIXED.sub(lambda m: f"{int(m[1]) + int(m[2]) / int(m[3]):g}", re.sub(r"(?<=\d)  (?=\d/\d)", " ", text))
+    text = SPELLED_WORD.sub(lambda m: SPELLED[m.group().lower()], text)
+    text = re.sub(r"(?:°|\bdeg(?:rees?|\.)?)\s*([CF])(?:elsius|ahrenheit)?\b", r"°\1", text)
+    text = re.sub(r"\s+per\s+square\s+(?:foot|feet)\b", "/ft^2", text)
+    text = re.sub(r"\s+per\s+(?=[A-Za-z])", "/", text)
+    return re.sub(r"(?<=\d)(?=[A-Za-z%°])", " ", text)
 
 
 @lru_cache(maxsize=4096)
 def _number_spans(text: str) -> tuple[tuple[float, int], ...]:
-    text = re.sub(r"(?<=\d)(?=[A-Za-z%°])", " ", text)
-    return tuple((float(m.group().replace(",", "")), m.end()) for m in NUMBER.finditer(text))
+    return tuple((float(m.group().replace(",", "")), m.end()) for m in NUMBER.finditer(_plain(text)))
 
 
 def same(a: float, b: float) -> bool:
@@ -75,15 +94,13 @@ def contains(text: str, value: float) -> bool:
 UNIT_AFTER = re.compile(r"\s*([A-Za-z°%µ][A-Za-z°%µ²³]*(?:[·*/^-][A-Za-z²³0-9]+)*)")
 
 
-def units_after(text: str, value: float) -> list[tuple[str, units.Quantity]]:
-    """The units that follow each occurrence of `value`; words that are not units are dropped."""
-    spaced = re.sub(r"(?<=\d)(?=[A-Za-z%°])", " ", text)
+def units_after(text: str, value: float) -> list[tuple[str, units.Quantity | None]]:
+    """The unit that follows each occurrence of `value`, None where no unit does."""
     found = []
     for number, end in _number_spans(text):
-        if same(abs(number), abs(value)) and (match := UNIT_AFTER.match(spaced, end)):
-            quantity = units.parse_unit(match[1])
-            if quantity is not None:
-                found.append((match[1], quantity))
+        if same(abs(number), abs(value)):
+            match = UNIT_AFTER.match(_plain(text), end)
+            found.append((match[1], units.parse_unit(match[1])) if match else ("", None))
     return found
 
 
@@ -130,6 +147,11 @@ class Library:
         text = re.sub(r"\brev(?:ision|\.)?[\s-]*(\d{1,2}|[a-z])(?![a-z0-9])", r" rev\1 ", text)
         return {w for w in WORD.findall(text) if w not in COMMON}
 
+    @staticmethod
+    def _digits(words: set[str]) -> set[str]:
+        """`eds26` in a file name also answers to 26."""
+        return {d for w in words for d in re.findall(r"\d+", w)}
+
     def resolve(self, name: str) -> docs.Document | None:
         """The document that shares the most distinctive words with `name`, or None when the match is weak."""
         cleaned = name.strip().lower()
@@ -140,9 +162,15 @@ class Library:
         # What follows a bracket is a remark: "Spec 23 25 16 (March 2023)".
         wanted = self._tokens(re.sub(r"\([^)]*\)", " ", name)) or self._tokens(name)
         revision = {w for w in wanted if re.fullmatch(r"rev(\d{1,2}|[a-z])", w)}
+        # CX-02 is not CX-01: when the title carries a number, the document must carry the same one.
+        titled = re.sub(r"\([^)]*\)|\brev(?:ision|\.)?\s*\w+", " ", name, flags=re.I)
+        first = DOCUMENT_NUMBER.search(titled)
+        identity = {w for w in WORD.findall(first.group().lower()) if any(c.isdigit() for c in w)} if first else set()
         ranked = []
         for document, words, path_words in zip(self.documents, self._words, self._paths):
             hits = wanted & words
+            if not identity <= words | self._digits(path_words):
+                continue
             share = len(hits) / len(wanted) if wanted else 0
             own = {w for w in path_words if re.fullmatch(r"rev(\d{1,2}|[a-z])", w)}
             if revision and own and not revision & own:
@@ -153,6 +181,12 @@ class Library:
             return None
         _, share, best = max(ranked, key=lambda item: item[0])
         return best if share >= 0.5 else None
+
+
+@lru_cache(maxsize=4096)
+def _body(text: str) -> str:
+    """A clause without the number it starts with, which is not a value it states."""
+    return re.sub(r"^\W*(?:\d+(?:[.-]\d+)+|\d+\.)(?=\s+[A-Za-z*(])", "", text)
 
 
 def check_row(number: int, cells: dict[str, str], library: Library) -> list[Finding]:
@@ -187,12 +221,12 @@ def check_row(number: int, cells: dict[str, str], library: Library) -> list[Find
         if not labels and claimed and not any(contains(document.text, n) for n in claimed):
             findings.append(fault("number-not-in-document", f"none of the numbers in {value[:60]!r} is in {document.path}"))
         return findings
-    cited = "\n".join(s.text for s in sections)
+    cited = "\n".join(_body(s.text) for s in sections)
     for n in claimed:
         if contains(cited, n):
             findings.extend(_unit_findings(fault, cited, n, value, unit, claimed))
             continue
-        elsewhere = [s.label for s in document.sections if contains(s.text, n)]
+        elsewhere = [s.label for s in document.sections if contains(_body(s.text), n)]
         if elsewhere:
             narrow = [e for e in elsewhere if not any(docs.is_child(o, e) for o in elsewhere)]
             where = ", ".join(list(dict.fromkeys(narrow))[:3])
@@ -207,10 +241,12 @@ def check_row(number: int, cells: dict[str, str], library: Library) -> list[Find
 
 def _unit_findings(fault, cited: str, n: float, value: str, unit: str, claimed: list[float]) -> list[Finding]:
     """Compares the unit the row gives a number with the unit printed after that number in the clause."""
-    stated = units_after(value, n) or ([(unit, q)] if len(claimed) == 1 and (q := units.parse_unit(unit)) else [])
+    stated = [pair for pair in units_after(value, n) if pair[1]]
+    if not stated and len(claimed) == 1 and (quantity := units.parse_unit(unit)):
+        stated = [(unit, quantity)]
     printed = units_after(cited, n)
-    if not stated or not printed:
-        return []
+    if not stated or not printed or any(theirs is None for _, theirs in printed):
+        return []  # A bare number may take its unit from a table heading.
     token, mine = stated[0]
     if any(mine.dim == theirs.dim and abs(mine.si / theirs.si - 1) < 1e-3 for _, theirs in printed):
         return []
@@ -220,7 +256,7 @@ def _unit_findings(fault, cited: str, n: float, value: str, unit: str, claimed: 
 
 REQUIRES = re.compile(r"\b(?:shall|must|is required|are required|not (?:be )?(?:exceed|less|more|louder|greater)|at least|no more than|minimum|maximum|"
                       r"is replaced|instead of|tightened|not accepted|not permitted)\b", re.I)
-MANY = 120  # A code or a handbook has more requirements than a project uses: only shorter documents are listed.
+MANY = 40  # A code or a handbook has more requirements than a project uses: only shorter documents are listed.
 
 
 def uncited(library: Library, cited: set[tuple[str, str]]) -> tuple[tuple[str, str, str], ...]:
@@ -234,7 +270,10 @@ def uncited(library: Library, cited: set[tuple[str, str]]) -> tuple[tuple[str, s
             continue
         labels = {label for path, label in cited if path == document.path}
         rules = []
+        printed = Counter(section.label for section in document.sections)
         for section in document.sections:
+            if printed[section.label] > 2 or section.label.lower() in document.path.lower().replace("_", " "):
+                continue  # A page header: the document's own number, not a clause.
             if any(docs.is_child(s.label, section.label) for s in document.sections):
                 own = section.text.splitlines()[0] if section.text else ""  # The children speak for themselves.
             else:

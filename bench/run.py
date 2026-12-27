@@ -159,6 +159,7 @@ async def main() -> None:
     parser.add_argument("--venv", required=True, help="Python environment the sandboxed commands may use")
     parser.add_argument("--work", required=True, help="folder for the temporary task folders")
     parser.add_argument("--keep", action="store_true")
+    parser.add_argument("--dollars", type=float, default=1.0, help="spending at which one run is told to finish")
     parser.add_argument("--rate", help="dollars per million tokens as INPUT,OUTPUT,CACHED, for a model without a known price")
     args = parser.parse_args()
     if args.rate:
@@ -166,8 +167,10 @@ async def main() -> None:
     if len(models.PRICES.get(args.model, ())) != 3:
         raise SystemExit(f"no price is known for {args.model}, so --cap could not hold: give --rate INPUT,OUTPUT,CACHED")
     os.environ["MODEL_NAME"] = args.model
-    os.environ.update(CONFIGS[args.config])
-    os.environ.setdefault("PW_MAX_DOLLARS", "1.0")
+    # Every other setting is the default of the harness, whatever the shell has.
+    for name in [n for n in os.environ if n.startswith("PW_") and n != "PW_EFFORT"]:
+        del os.environ[name]
+    os.environ.update(CONFIGS[args.config], PW_MAX_DOLLARS=str(args.dollars))
     # One process runs one configuration; parallel tasks need their own scratch folder, which the task folder gives.
     RESULTS.mkdir(exist_ok=True)
     for _ in range(args.repeat):

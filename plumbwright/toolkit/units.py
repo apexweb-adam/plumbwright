@@ -120,9 +120,15 @@ def _combine(a: Dim, b: Dim, sign: int) -> Dim:
     return tuple(x + sign * y for x, y in zip(a, b))  # type: ignore[return-value]
 
 
+# "mOhm" and "MVAR": the first letter decides, the case of the rest is a matter of style. MG is a million gallons, not a tonne.
+FOLDED = {name[0] + name[1:].lower(): unit for name, unit in CASED.items() if len(name) > 2}
+
+
 def lookup(name: str) -> tuple[float, Dim] | None:
     if name in CASED:
         return CASED[name]
+    if not name.islower() and (unit := FOLDED.get(name[0] + name[1:].lower())):
+        return unit
     return UNITS.get(name.lower())
 
 
@@ -143,7 +149,7 @@ def normalise(text: str) -> str:
 def _to_python(text: str) -> str:
     text = re.sub(r"\bin\b", "inch", normalise(text)).replace("^", "**")
     # "3 ft" and "2 kN" are products; "3e5" and "x1" are not.
-    text = re.sub(r"(?<![\w.])(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)\s*(?=[A-Za-z(])", r"\1*", text)
+    text = re.sub(r"(?<![\w.])(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)(?![eE][+-]?\d)\s*(?=[A-Za-z(])", r"\1*", text)
     # A number with its unit binds as one value, so "6 kip / 2 ft" is 3 kip/ft.
     number = r"(?<![\w.*)])(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)\*([A-Za-z_]+(?:\*\*-?\d+)?)"
     return re.sub(number, r"(\1*\2)", text)
@@ -256,7 +262,7 @@ CHECK = re.compile(r"^\s*check\s+(.+?)\s*(<=|>=|<|>)\s*(.+?)\s*$")
 
 def holds(left: float, sign: str, right: float) -> bool:
     """Compares two results; values that differ only by rounding in the conversion count as equal."""
-    if math.isclose(left, right, rel_tol=1e-9):
+    if math.isclose(left, right, rel_tol=1e-9, abs_tol=1e-12):
         return "=" in sign
     return left < right if sign[0] == "<" else left > right
 

@@ -28,8 +28,8 @@ STALE_PATH = re.compile(r"(?<![a-z])(?:superseded|obsolete|archived|withdrawn|ca
 STALE_TEXT = re.compile(r"\bthis (?:document|report|letter|standard|specification|section|revision|issue|edition|drawing|sheet|memo(?:randum)?) "
                         r"(?:is|was|has been) "
                         r"(?:hereby )?(?:superseded|withdrawn|cancell?ed)\b", re.I)
-STALE_STAMP = re.compile(r"^\W*(?:[Ss]tatus:?\s*|STATUS:?\s*)?(?:SUPERSEDED|WITHDRAWN|CANCELL?ED|VOID)\b[^a-z]{0,40}(?:by\b.*)?$")
-STALE_STATUS = re.compile(r"^\W*status\W+(?:superseded|withdrawn|cancell?ed|obsolete|void(?!\s+(?:ratio|content))|not (?:valid|current|in force))\b"
+STALE_STAMP = re.compile(r"^\W*(?:(?:SUPERSEDED|WITHDRAWN|CANCELL?ED)\b[^a-z]{0,40}(?:by\b.*)?|VOID(?:ED)?\W*(?:(?:DO |NOT |BY |by |\d).*)?)$")
+STALE_STATUS = re.compile(r"^\W*status\W+(?:superseded|replaced|withdrawn|cancell?ed|obsolete|void(?:ed)?\W*$|not (?:valid|for use|current|in force))\b"
                           r"|^\W*(?:superseded|replaced|withdrawn) by\b.{0,80}$", re.I)
 
 
@@ -128,6 +128,21 @@ def xlsx_sheets(data: bytes) -> dict[str, list[list[str]]]:
     return sheets
 
 
+def xlsx_errors(data: bytes) -> list[str]:
+    """Cells whose value is an error, and formulas that point at a deleted cell. Text that only names an error is neither."""
+    found = []
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        for part in sorted(n for n in archive.namelist() if n.startswith("xl/worksheets/") and n.endswith(".xml")):
+            for cell in _xml(archive.read(part)).iter():
+                if _tag(cell) != "c":
+                    continue
+                parts = {_tag(n): n.text or "" for n in cell if _tag(n) in ("v", "f")}
+                formula = re.sub(r'"[^"]*"', "", parts.get("f", ""))
+                if cell.get("t") == "e" or "#REF!" in formula:
+                    found.append(f"{Path(part).stem} {cell.get('r', '')}: {'#REF!' if '#REF!' in formula else parts.get('v', '')}")
+    return found
+
+
 def pdf_text(data: bytes) -> str:
     try:
         import pymupdf
@@ -185,8 +200,12 @@ HEADING = re.compile(rf"^\s*(?:#+\s*)?(?P<kind>section|sec\.|clause|cl\.|article
                      rf"\s*(?P<label>{LABEL}|\([a-z0-9]{{1,3}}\))(?P<end>[.):]?)(?:\s+|$)(?P<title>.*)$", re.I)
 
 
-# Units that are also words a sentence can start with.
-WORD_UNITS = {"in", "a", "day", "days", "bar", "min", "minutes", "hours", "ton", "tons", "acre", "each", "foot", "feet", "year", "years", "mil"}
+# Units with capitals as people write them. "AC", "A" and "In" at the start of a line are words.
+SYMBOLS = {"kPa", "MPa", "GPa", "Pa", "kN", "MN", "N", "kW", "MW", "W", "kV", "V", "kVA", "MVA", "VA", "kWh", "MWh", "Wh", "Hz", "kHz", "J", "kJ", "MJ",
+           "K", "mA", "kA", "mL", "L", "Btu", "BTU", "kcmil", "HP", "Ω"}
+# Units that are also words a sentence can go on with.
+WORD_UNITS = {"in", "a", "day", "days", "bar", "min", "minutes", "hours", "ton", "tons", "acre", "each", "foot", "feet", "year", "years", "mil",
+              "l", "g", "s", "h", "m"}
 
 
 def is_wrapped(label: str, title: str, before: str) -> bool:
@@ -196,8 +215,9 @@ def is_wrapped(label: str, title: str, before: str) -> bool:
     before = before.strip()
     runs_on = bool(before) and before[-1] not in ".:;!?|" and not before.startswith("#")
     word = (re.match(r"[°%]?[A-Za-zµΩ]*(?:[/·*^-][A-Za-z0-9²³]+)*", title) or [""])[0]
-    if word and units.parse_unit(word) is not None and (
-            word.lower() not in WORD_UNITS or (runs_on and (word.islower() or len(before) >= 40))):
+    written = re.split(r"[/·*^-]", word)[0]
+    is_unit = written in SYMBOLS or word[:1] in ("°", "%") or (written.islower() and (written not in WORD_UNITS or runs_on))
+    if word and is_unit and units.parse_unit(word) is not None:
         return True
     return runs_on and len(before) >= 40 and title[:1].islower()
 

@@ -11,22 +11,13 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from .models import Call, Result
+from .toolkit.gate import IMAGES, image_type
 
 KEEP = 16_000
 MANY_TOOLS, LONG_SCHEMAS = 40, 40_000  # Above either, the task's own tools are looked up instead of declared one by one.
 SCRATCH = os.environ.get("PW_SCRATCH", "/tmp")
 PW = f"{SCRATCH}/.pw/pw.pyz"
 SEARCH = os.environ.get("PW_SEARCH", "/")  # Where a designer can have left files.
-IMAGES = (".png", ".jpg", ".jpeg", ".webp")
-
-
-def image_type(data: bytes) -> str:
-    """The type of an image by its content: a model API refuses the whole request when the type is wrong."""
-    if data.startswith(b"\x89PNG\r\n\x1a\n") and data.rstrip(b"\0").endswith(b"IEND\xaeB`\x82"):
-        return "image/png"
-    if data.startswith(b"\xff\xd8\xff"):
-        return "image/jpeg"
-    return "image/webp" if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else ""
 
 
 def schema(name: str, description: str, required: list[str], **properties: dict[str, Any]) -> dict[str, Any]:
@@ -82,7 +73,7 @@ class Toolbox:
     def add_remote(self, tool: dict[str, Any], run: Callable[[dict[str, Any]], Awaitable[str]]) -> None:
         """Adds a tool of one of the task's own MCP servers."""
         name = re.sub(r"[^A-Za-z0-9_-]", "_", str(tool.get("name", "")))[:60]
-        taken = {t["name"] for t in self.schemas}
+        taken = {t["name"] for t in [*self.schemas, FIND_TOOLS, CALL_TOOL]}
         while not name or name in taken:
             name = f"mcp_{name}"
         parameters = tool.get("inputSchema") or {"type": "object", "properties": {}}

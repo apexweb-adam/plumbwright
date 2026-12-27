@@ -14,8 +14,7 @@ from . import docs
 
 PLACEHOLDER = re.compile(r"\b(?:TODO|TBD|FIXME|XXX+|lorem ipsum|to be (?:completed|determined|filled in)|"
                          r"insert (?:value|text|figure|name) here|placeholder)\b", re.I)
-ERROR_CELL = re.compile(r"#(?:REF!|NAME\?|VALUE!|DIV/0!|N/A|NUM!|NULL!)")
-MAGIC = {".pdf": b"%PDF-", ".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".zip": b"PK", ".docx": b"PK", ".xlsx": b"PK",
+MAGIC = {".pdf": b"%PDF-", ".zip": b"PK", ".docx": b"PK", ".xlsx": b"PK",
          ".pptx": b"PK", ".ifc": b"ISO-10303-21"}
 OFFICE_PART = {".docx": "word/document.xml", ".xlsx": "xl/workbook.xml", ".pptx": "ppt/presentation.xml"}
 MAX_MEMBER = 200_000_000
@@ -23,6 +22,20 @@ MAX_MEMBER = 200_000_000
 
 def _refuse(name: str) -> None:
     raise ValueError(f"{name} is not a JSON number")
+
+
+def image_type(data: bytes) -> str:
+    """The type of a complete image, by its content and not by its name; empty when it is cut off or no image."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n") and b"IEND\xaeB`\x82" in data[-64:]:
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff") and b"\xff\xd9" in data[3:]:
+        return "image/jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP" and 12 < int.from_bytes(data[4:8], "little") + 8 <= len(data):
+        return "image/webp"
+    return ""
+
+
+IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 
 
 class Defect(NamedTuple):
@@ -41,9 +54,10 @@ def _spreadsheet(path: str, data: bytes) -> list[Defect]:
     cells = [(title, cell) for title, rows in sheets.items() for row in rows for cell in row if cell.strip()]
     if not cells:
         return [Defect(path, "the workbook has no values", True)]
-    # The value of a cell, or a formula that points nowhere; a sentence may mention an error code.
-    errors = [f"{title}: {cell}" for title, cell in cells if ERROR_CELL.fullmatch(cell.strip()) or (cell.startswith("=") and "#REF!" in cell)]
-    defects = [Defect(path, f"{len(errors)} error cells, first {errors[0]}", True)] if errors else []
+    errors = docs.xlsx_errors(data)
+    # NA() is how a chart leaves a gap, so it may be meant.
+    serious = [e for e in errors if not e.endswith("#N/A")]
+    defects = [Defect(path, f"{len(errors)} error cells, first {(serious or errors)[0]}", bool(serious))] if errors else []
     stale = sum(cell.startswith("=") for _, cell in cells)
     if stale:
         defects.append(Defect(path, f"{stale} formulas have no stored result and read as empty until recalculated: "
@@ -61,6 +75,8 @@ def inspect(path: str, data: bytes, depth: int = 0) -> list[Defect]:
         return [Defect(path, "the file is empty", True)]
     if (magic := MAGIC.get(suffix)) and not data[:1024].lstrip().startswith(magic):
         return [Defect(path, f"the content is not {suffix[1:]}", True)]
+    if suffix in IMAGES:
+        return [] if image_type(data) == IMAGES[suffix] else [Defect(path, f"the content is not a complete {suffix[1:]} image", True)]
     try:
         if suffix == ".zip":
             with zipfile.ZipFile(io.BytesIO(data)) as archive:

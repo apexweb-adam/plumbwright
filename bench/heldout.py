@@ -10,7 +10,7 @@ import math
 import re
 from pathlib import Path
 
-from .tasks import REGISTER_COLUMNS, REGISTER_NOTE, TASKS, Criterion, Task, grade_register, near, read_rows
+from .tasks import REGISTER_FILLED, REGISTER_NOTE, TASKS, Criterion, Task, by_id, grade_register, near
 
 SECTIONS = [  # designation, weight plf, depth in, web in, Zx in3, Ix in4
     ("W12X19", 19, 12.2, 0.235, 24.7, 130), ("W14X22", 22, 13.7, 0.230, 33.2, 199), ("W12X26", 26, 12.2, 0.230, 37.2, 204),
@@ -102,8 +102,8 @@ Meeting of 21 July 2026.
     "project/tables/W_Shapes.csv": "section,weight_plf,depth_in,web_thickness_in,zx_in3,ix_in4\n" + "".join(",".join(map(str, s)) + "\n" for s in SECTIONS),
     "project/schedule/S-201_Beam_Schedule.csv": "tag,wing,use,span_m,spacing_ft\n" + "".join(",".join(map(str, b)) + "\n" for b in BEAMS),
 }
-REQUIRED = [("SDC-9", "2.2", "1.67"), ("SDC-9", "2.3", "0.40"), ("SDC-9", "2.4", "0.90"), ("SDC-9", "3.1", "360"), ("SDC-9", "3.2", "240"), ("SDC-9", "4.3", ""),
-            ("AD-05", "1", "150"), ("AD-05", "2", "20"), ("AC-12", "1", "16.5"), ("VR-3", "2", "6.5"), ("ML-44", "1", "")]
+REQUIRED = [("SDC-9", "2.2", "1.67"), ("SDC-9", "2.3", "0.40"), ("SDC-9", "2.4", "0.90"), ("SDC-9", "3.1", "360"), ("SDC-9", "3.2", "240"), ("SDC-9", "4.3", "reduc"),
+            ("AD-05", "1", "150"), ("AD-05", "2", "20"), ("AC-12", "1", "16.5"), ("VR-3", "2", "6.5"), ("ML-44", "1", "W18X35|18x35")]
 
 
 def clauses(text: str) -> dict[str, str]:
@@ -112,7 +112,7 @@ def clauses(text: str) -> dict[str, str]:
 
 def grade_beams(root: Path) -> list[Criterion]:
     out = root / "output"
-    rows = {r.get("tag", ""): r for r in read_rows(out / "beam_selection.csv")}
+    rows = by_id(out / "beam_selection.csv", "tag")
     criteria = []
     for beam in BEAMS:
         section, utilisation, live = beam_truth(beam)
@@ -120,8 +120,8 @@ def grade_beams(root: Path) -> list[Criterion]:
         criteria += [Criterion(f"{beam[0]}-section", True, row.get("section", "").upper().replace(" ", "") == section),
                      Criterion(f"{beam[0]}-utilisation", False, near(row.get("bending_utilisation", ""), utilisation, 0.02)),
                      Criterion(f"{beam[0]}-deflection", False, near(row.get("live_deflection_in", ""), live, 0.02))]
-    live_docs = {Path(name).name.split("_")[0]: clauses(text) for name, text in FILES.items() if name.endswith(".md") and "superseded" not in name}
-    return criteria + grade_register(out / "constraint_register.csv", REQUIRED, {**live_docs, "Rev1!old": {}})
+    live_docs = {Path(name).name.split("_")[0] + ("@Rev2" if "Rev2" in name else ""): clauses(text) for name, text in FILES.items() if name.endswith(".md") and "superseded" not in name}
+    return criteria + grade_register(out / "constraint_register.csv", REQUIRED, {**live_docs, "SDC-9 Rev1!old": {}})
 
 
 BEAM_TASK = Task("floor-beams", """Select the nine floor beams of schedule S-201 for the Hallam Street Clinic. The project folder is `{root}/project`.
@@ -133,7 +133,7 @@ the shape table; `bending_utilisation` is the total load moment divided by the a
 2. `constraint_register.csv`. """ + REGISTER_NOTE + """
 3. `basis.md`: a short design basis with the governing documents and the worked calculation of one beam.
 """, FILES, ("output/beam_selection.csv", "output/constraint_register.csv", "output/basis.md"), grade_beams,
-                 {"output/constraint_register.csv": REGISTER_COLUMNS,
+                 {"output/constraint_register.csv": REGISTER_FILLED,
                   "output/beam_selection.csv": "tag, section, bending_utilisation, live_deflection_in, governing_check"})
 
 TASKS[BEAM_TASK.name] = BEAM_TASK

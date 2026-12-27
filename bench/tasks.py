@@ -31,7 +31,7 @@ class Task(NamedTuple):
     files: dict[str, str]
     outputs: tuple[str, ...]
     check: Callable[[Path], list[Criterion]]
-    columns: dict[str, str]  # The columns each output table must have.
+    columns: dict[str, str]  # The columns each output table must have, with a "?" after those that may be empty.
 
     def grade(self, root: Path) -> list[Criterion]:
         """The criteria of the task, and that every promised file is there with its columns."""
@@ -46,6 +46,14 @@ def score(criteria: list[Criterion]) -> float:
 def near(value: object, truth: float, tolerance: float = 0.01) -> bool:
     try:
         return abs(float(str(value).replace(",", "")) - truth) <= tolerance * abs(truth) + 1e-9
+    except ValueError:
+        return False
+
+
+def off_by(value: object, truth: float) -> bool:
+    """A deviation, given with its sign or as a distance."""
+    try:
+        return min(abs(float(str(value)) - truth), abs(float(str(value)) - abs(truth))) <= 0.051
     except ValueError:
         return False
 
@@ -66,6 +74,13 @@ def read_json(path: Path) -> dict:
         return {}
 
 
+def by_id(path: Path, key: str) -> dict[str, dict[str, str]]:
+    """The rows of a table by their identifier. One that occurs twice answers nothing."""
+    rows = read_rows(path)
+    names = [r.get(key, "") for r in rows]
+    return {name: row for name, row in zip(names, rows) if names.count(name) == 1}
+
+
 def grade_files(root: Path, outputs: tuple[str, ...], columns: dict[str, str]) -> list[Criterion]:
     def words(name: str) -> int:
         try:
@@ -73,35 +88,71 @@ def grade_files(root: Path, outputs: tuple[str, ...], columns: dict[str, str]) -
         except (OSError, UnicodeDecodeError):
             return 0
 
-    def header(name: str) -> set[str]:
-        try:
-            return {c.strip().lower() for c in next(csv.reader(io.StringIO((root / name).read_text(encoding="utf-8-sig"))), [])}
-        except (OSError, UnicodeDecodeError, csv.Error):
-            return set()
+    def complete(name: str, wanted: str) -> bool:
+        rows = read_rows(root / name)
+        names = [c.strip() for c in wanted.split(",")]
+        return bool(rows) and all(c.rstrip("?") in row and (c.endswith("?") or row[c]) for row in rows for c in names)
 
     # A memo or a design basis of fewer than 60 words says nothing.
     written = all(words(name) >= (60 if name.endswith(".md") else 1) for name in outputs)
     return [Criterion("all-files-written", True, written),
-            Criterion("all-columns-present", False, all({c.strip() for c in wanted.split(",")} <= header(name) for name, wanted in columns.items()))]
+            Criterion("all-columns-filled", False, all(complete(name, wanted) for name, wanted in columns.items()))]
 
 
 def stated(text: str) -> list[float]:
     """The numbers of a text with their signs. Digits inside names such as D1557 or kN/m3 are not numbers."""
-    found = re.findall(r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|(?<![\w.])[-+]?\.\d+", text.replace("−", "-"))
+    found = re.findall(r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?|(?<![\w.])[-+]?\.\d+(?:[eE][-+]?\d+)?",
+                       text.replace("−", "-"))
     return [float(n.replace(",", "")) for n in found]
 
 
+def tokens(text: str) -> str:
+    """` eds 4 rev5 ` for `EDS-4_Rev 5`, so that names can be compared word by word."""
+    text = re.sub(r"rev(?:ision|\.)?[\W_]*(\d+)", r" rev\1 ", text.lower())
+    return " " + " ".join(re.findall(r"rev\d+|[a-z]+|\d+", text)) + " "
+
+
+def cited_document(name: str, documents: dict[str, dict[str, str]]) -> str:
+    """The key of the document a register row names, "" when there is none, "!old" when it is superseded.
+
+    A key is a number, with the live revision after an @. `EDS-41`, and a revision that does not exist, name no document.
+    """
+    said = tokens(name)
+    best = ""
+    for key in documents:
+        plain = key.removesuffix("!old")
+        number, _, revision = plain.partition("@")
+        if not all(tokens(word) in said for word in number.split()):
+            continue
+        if key.endswith("!old"):
+            return "!old"
+        if revision and re.search(r" rev\d", said) and tokens(revision) not in said:
+            continue
+        best = max(best, key, key=len)
+    return best
+
+
+def says(row: dict[str, str], wanted: str, values: list[float]) -> bool:
+    """Whether a row states the requirement: a number in its value, or words, with `!` before words that would reverse it."""
+    if not wanted:
+        return True
+    if re.fullmatch(r"[\d. ]+", wanted):
+        return any(n in values for n in stated(wanted))
+    words, _, reverse = wanted.partition("!")
+    value, whole = row.get("value", ""), f"{row.get('requirement', '')} {row.get('value', '')}"
+    return bool(re.search(words, whole, re.I)) and not (reverse and re.search(reverse, value, re.I) and not re.search(words, value, re.I))
+
+
 def grade_register(path: Path, required: list[tuple[str, str, str]], documents: dict[str, dict[str, str]]) -> list[Criterion]:
-    """`required` holds (document key, clause, value); `documents` maps a key to its live clauses, `old` marks dead ones.
+    """`required` holds (document number, clause, what the row must state); `documents` maps a key to its live clauses.
 
     Precision counts rows whose document, clause and numbers all agree with the documents. The unit column is not graded.
     """
     rows = read_rows(path)
     found, right, dead = set(), 0, 0
     for row in rows:
-        name = row.get("document", "").lower().replace("_", "-")
-        key = max((k for k in documents if k.lower() in name), key=len, default="")
-        if key.endswith("!old") or any(k.endswith("!old") and k[:-4].lower() in name for k in documents):
+        key = cited_document(row.get("document", ""), documents)
+        if key == "!old":
             dead += 1
             continue
         clauses = documents.get(key, {})
@@ -112,13 +163,14 @@ def grade_register(path: Path, required: list[tuple[str, str, str]], documents: 
             continue
         if set(values) <= set(stated(text)):
             right += 1
-            found |= {r for r in required if r[0] == key and r[1] == clause and (not r[2] or float(r[2]) in values)}
+            found |= {r for r in required if r[0] == key.partition("@")[0] and r[1] == clause and says(row, r[2], values)}
     return [Criterion("register-complete", True, len(found) == len(required)),
             Criterion("register-precision", False, bool(rows) and right / len(rows) >= 0.6),
             Criterion("register-no-superseded-source", True, bool(rows) and not dead)]
 
 
 REGISTER_COLUMNS = "document, clause, requirement, value, unit"
+REGISTER_FILLED = "document, clause, requirement, value?, unit?"
 REGISTER_NOTE = f"""`constraint_register.csv` has the columns `{REGISTER_COLUMNS}`. One row per requirement you applied. \
 `document` is the file name, `clause` the clause number, `value` the number exactly as that clause states it. A row that cites a \
 superseded document, or a number the clause does not state, counts against you, and a governing requirement that is missing loses credit."""
@@ -221,10 +273,10 @@ def grade_walls(root: Path) -> list[Criterion]:
         criteria += [Criterion(f"{name}-{key}", False, near(given.get(key, ""), float(truth[key]), 0.015))
                      for key in ("fs_sliding", "fs_overturning", "toe_pressure_psf", "eccentricity_ft")]
         criteria.append(Criterion(f"{name}-verdict", True, given.get("verdict") == truth["verdict"]))
-    live = {"SDC-7": {"2.1": "1.5", "2.2": "2.0", "2.3": "", "2.4": "150", "1.1": "", "1.2": "", "1.3": "", "3.1": "", "3.2": "", "3.3": "250"},
-            "GR-114": {"4.1": "125 32", "4.2": "0.50", "4.3": "3.5", "4.4": ""}, "AD-03": {"1.1": "300 3.3 1 4"},
-            "Rev1_SUPERSEDED!old".replace("_", "-"): {}, "Draft!old": {}, "S-310": {}}
-    required = [("SDC-7", "2.1", "1.5"), ("SDC-7", "2.2", "2.0"), ("SDC-7", "2.3", ""), ("GR-114", "4.1", ""), ("GR-114", "4.2", "0.5"),
+    live = {"SDC-7@Rev2": {"2.1": "1.5", "2.2": "2.0", "2.3": "", "2.4": "150", "1.1": "", "1.2": "", "1.3": "", "3.1": "", "3.2": "", "3.3": "250"},
+            "GR-114@Rev1": {"4.1": "125 32", "4.2": "0.50", "4.3": "3.5", "4.4": ""}, "AD-03": {"1.1": "300 3.3 1 4"},
+            "SDC-7 Rev1!old": {}, "GR-114 Draft!old": {}, "S-310": {}}
+    required = [("SDC-7", "2.1", "1.5"), ("SDC-7", "2.2", "2.0"), ("SDC-7", "2.3", "middle|third|kern|/ ?6"), ("GR-114", "4.1", "125 32"), ("GR-114", "4.2", "0.5"),
                 ("GR-114", "4.3", "3.5"), ("AD-03", "1.1", "300")]
     return criteria + grade_register(out / "constraint_register.csv", required, live)
 
@@ -240,7 +292,7 @@ centre of the base and is positive towards the toe.
 2. `constraint_register.csv`. """ + REGISTER_NOTE + """
 3. `memo.md`: one page for the Engineer of Record with the governing check of each wall and what has to change.
 """, WALL_FILES, ("output/wall_check.json", "output/constraint_register.csv", "output/memo.md"), grade_walls,
-                 {"output/constraint_register.csv": REGISTER_COLUMNS})
+                 {"output/constraint_register.csv": REGISTER_FILLED})
 
 
 # 2. Pump selection --------------------------------------------------------------------------------------------------
@@ -332,16 +384,16 @@ def grade_pump(root: Path) -> list[Criterion]:
     criteria = [Criterion(key, False, near(given.get(key, ""), float(truth[key]), 0.015))
                 for key in ("friction_head_ft", "required_head_ft", "npsh_available_ft", "life_cycle_cost_usd")]
     criteria.append(Criterion("selected-model", True, str(given.get("selected_model", "")).strip() == truth["selected_model"]))
-    rows = {r.get("model", ""): r for r in read_rows(out / "comparison.csv")}
+    rows = by_id(out / "comparison.csv", "model")
     ok = {p[0] for p in PUMPS if p[0] in rows}
     criteria.append(Criterion("comparison-covers-all", False, len(ok) == len(PUMPS)))
-    marked = {m for m, r in rows.items() if r.get("status", "").upper() == "REJECTED"}
-    criteria.append(Criterion("rejections-right", True, marked == truth["rejected"]))
-    live = {"MDC-2": {"2.1": "420 40", "2.2": "4.52 1.852 4.8704", "2.3": "130", "2.4": "15", "2.5": "5 2.31", "3.1": "75", "3.2": "5", "3.3": "90 1.0",
+    status = {m: r.get("status", "").upper() for m, r in rows.items()}
+    criteria.append(Criterion("rejections-right", True, status == {p[0]: "REJECTED" if p[0] in truth["rejected"] else "ACCEPTED" for p in PUMPS}))
+    live = {"MDC-2@Rev3": {"2.1": "420 40", "2.2": "4.52 1.852 4.8704", "2.3": "130", "2.4": "15", "2.5": "5 2.31", "3.1": "75", "3.2": "5", "3.3": "90 1.0",
                       "3.4": "1800", "4.1": "15", "4.2": "6200 93 0.7457", "4.3": ""},
-            "TL-26": {"1": "0.118"}, "OL-09": {"1": "", "2": "83 1", "3": "6"}, "P-105": {"1": "101.325", "2": "40 7.38 9.7"}, "Rev2!old": {}, "P-104": {}, "Q-771": {}}
+            "TL-26": {"1": "0.118"}, "OL-09": {"1": "", "2": "83 1", "3": "6"}, "P-105": {"1": "101.325", "2": "40 7.38 9.7"}, "MDC-2 Rev2!old": {}, "P-104": {}, "Q-771": {}}
     required = [("MDC-2", "2.5", "5"), ("MDC-2", "3.1", "75"), ("MDC-2", "3.2", "5"), ("MDC-2", "3.3", "90"), ("MDC-2", "3.4", "1800"),
-                ("OL-09", "1", ""), ("OL-09", "2", "83"), ("TL-26", "1", "0.118")]
+                ("OL-09", "1", "ductile!cast"), ("OL-09", "2", "83"), ("TL-26", "1", "0.118")]
     return criteria + grade_register(out / "constraint_register.csv", required, live)
 
 
@@ -355,7 +407,7 @@ Write to `{root}/output`:
 3. `constraint_register.csv`. """ + REGISTER_NOTE + """
 4. `memo.md`: a one-page recommendation to the owner.
 """, PUMP_FILES, ("output/selection.json", "output/comparison.csv", "output/constraint_register.csv", "output/memo.md"), grade_pump,
-                 {"output/constraint_register.csv": REGISTER_COLUMNS, "output/comparison.csv": "model, status, reason"})
+                 {"output/constraint_register.csv": REGISTER_FILLED, "output/comparison.csv": "model, status, reason"})
 
 
 # 3. Feeder sizing ---------------------------------------------------------------------------------------------------
@@ -426,7 +478,7 @@ From the terminal electrical engineer, 6 March 2026.
 
 def grade_feeders(root: Path) -> list[Criterion]:
     out = root / "output"
-    rows = {r.get("tag", ""): r for r in read_rows(out / "feeder_sizing.csv")}
+    rows = by_id(out / "feeder_sizing.csv", "tag")
     criteria = []
     for feeder in FEEDERS:
         size, amps, drop = feeder_truth(feeder)
@@ -434,10 +486,10 @@ def grade_feeders(root: Path) -> list[Criterion]:
         given = row.get("size", "").upper().replace("AWG", "").replace("KCMIL", "").replace("#", "").strip()
         criteria += [Criterion(f"{feeder[0]}-size", True, given == size), Criterion(f"{feeder[0]}-ampacity", False, near(row.get("corrected_ampacity_a", ""), amps)),
                      Criterion(f"{feeder[0]}-drop", False, near(row.get("voltage_drop_pct", ""), drop, 0.02))]
-    live = {"EDS-4": {"3.1": "75", "3.2": "125", "3.3": "", "3.4": "3 1.732", "3.5": "6", "3.6": ""}, "RFI-112": {"2": "2", "1": "3 3.4"},
-            "Rev4!old": {}, "T-1": {"t-1": ""},
+    live = {"EDS-4@Rev5": {"3.1": "75", "3.2": "125", "3.3": "", "3.4": "3 1.732", "3.5": "6", "3.6": ""}, "RFI-112": {"2": "2", "1": "3 3.4"},
+            "EDS-4 Rev4!old": {}, "T-1": {"t-1": ""},
             "T-2": {"t-2": "30 1.00 38 0.88 43 0.82", "t-3": "1 3 1.00 4 6 0.80 7 9 0.70"}, "E-601": {}}
-    required = [("EDS-4", "3.2", "125"), ("EDS-4", "3.3", ""), ("EDS-4", "3.5", "6"), ("RFI-112", "2", "2")]
+    required = [("EDS-4", "3.2", "125"), ("EDS-4", "3.3", "load|ampacity"), ("EDS-4", "3.5", "6"), ("RFI-112", "2", "2")]
     return criteria + grade_register(out / "constraint_register.csv", required, live)
 
 
@@ -450,7 +502,7 @@ table T-1, for example `4` or `1/0`; the two result columns are for the selected
 2. `constraint_register.csv`. """ + REGISTER_NOTE + """
 3. `basis.md`: a short design basis: the standard, the revision, the project-specific limits and the worked calculation of one feeder.
 """, FEEDER_FILES, ("output/feeder_sizing.csv", "output/constraint_register.csv", "output/basis.md"), grade_feeders,
-                   {"output/constraint_register.csv": REGISTER_COLUMNS,
+                   {"output/constraint_register.csv": REGISTER_FILLED,
                     "output/feeder_sizing.csv": "tag, size, corrected_ampacity_a, voltage_drop_pct, governing_check"})
 
 
@@ -512,16 +564,17 @@ Issued by the Engineer of Record, 4 May 2026.
 
 def grade_fill(root: Path) -> list[Criterion]:
     out = root / "output"
-    rows = {r.get("test", ""): r for r in read_rows(out / "density_review.csv")}
+    rows = by_id(out / "density_review.csv", "test")
     criteria = []
     for test in DENSITY_TESTS:
         dry, compaction, result = fill_truth(test)
         row = rows.get(test[0], {})
         criteria += [Criterion(f"{test[0]}-result", True, row.get("result", "").upper() == result),
                      Criterion(f"{test[0]}-dry-density", False, near(row.get("dry_density_pcf", ""), dry, 0.004)),
-                     Criterion(f"{test[0]}-compaction", False, near(row.get("compaction_pct", ""), compaction, 0.004))]
-    live = {"31-23-00": {"3.4.1": "95 1557", "3.4.2": "90 1557", "3.4.3": "3", "3.5.1": ""}, "LR-58": {"1": "127.4 9.0 1557", "2": "115.2 14.0 1557"},
-            "FD-07": {"1": "2 31 23 00", "2": "92"}, "Fill-Rev1!old": {}, "LR-51!old": {}, "FT-0511": {}}
+                     Criterion(f"{test[0]}-compaction", False, near(row.get("compaction_pct", ""), compaction, 0.004)),
+                     Criterion(f"{test[0]}-moisture", False, off_by(row.get("moisture_deviation_pct", ""), test[5] - {"M1": 9.0, "M2": 14.0}[test[1]]))]
+    live = {"31-23-00@Rev2": {"3.4.1": "95 1557", "3.4.2": "90 1557", "3.4.3": "3", "3.5.1": ""}, "LR-58": {"1": "127.4 9.0 1557", "2": "115.2 14.0 1557"},
+            "FD-07": {"1": "2 31 23 00", "2": "92"}, "31-23-00 Rev1!old": {}, "LR-51!old": {}, "FT-0511": {}}
     required = [("31-23-00", "3.4.1", "95"), ("FD-07", "1", "2"), ("FD-07", "2", "92"), ("LR-58", "1", "127.4"), ("LR-58", "2", "115.2")]
     return criteria + grade_register(out / "constraint_register.csv", required, live)
 
@@ -535,7 +588,7 @@ Write to `{root}/output`:
 2. `constraint_register.csv`. """ + REGISTER_NOTE + """
 3. `memo.md`: a one-page memo to the contractor naming the lifts to rework and why.
 """, FILL_FILES, ("output/density_review.csv", "output/constraint_register.csv", "output/memo.md"), grade_fill,
-                 {"output/constraint_register.csv": REGISTER_COLUMNS,
+                 {"output/constraint_register.csv": REGISTER_FILLED,
                   "output/density_review.csv": "test, dry_density_pcf, compaction_pct, moisture_deviation_pct, result"})
 
 TASKS = {t.name: t for t in (WALL_TASK, PUMP_TASK, FEEDER_TASK, FILL_TASK)}

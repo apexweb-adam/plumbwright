@@ -48,10 +48,11 @@ class Task:
 
     def __init__(self, session: Any, model: models.Model):
         self.session, self.model = session, model
-        total = session.time_left() or FALLBACK_SEC
+        left = session.time_left()
+        total = FALLBACK_SEC if left is None else max(1.0, left)
         # Fifteen minutes to close a six-hour task, a quarter of a short one.
         reserve = min(900.0, total * 0.25)
-        self.budget = Budget(time.monotonic() + total, total, number("PW_MAX_DOLLARS", 40.0), reserve)
+        self.budget = Budget(time.monotonic() + (total if left is None else left), total, number("PW_MAX_DOLLARS", 40.0), reserve)
         self.compact_at = int(number("PW_COMPACT_AT", COMPACT_AT.get(model.name, 300_000)))
         self.docs = session.workdir
         self.refusals = 0
@@ -89,16 +90,19 @@ class Task:
         home = self.session.workdir or "/"
         paths = [p.rstrip("/.,") for p in re.findall(r"(?<![\w.])/(?:[\w.@+-]+/?)+", self.session.instruction)]
         paths += [posixpath.dirname(p) for p in paths if re.search(r"\.\w{1,5}$", p)]
-        named = [p for p in dict.fromkeys(paths) if p not in ("", home) and not re.search(r"/(?:output|out|deliverables?|submission)(?:/|$)", p)][:20]
+        output, scratch = r"/(?:output|out|deliverables?|submission)(?:/|$)", re.escape(home.rstrip("/")) + r"/(?:scratch|te?mp|work)(?:/|$)"
+        named = [p for p in dict.fromkeys(paths) if p and not re.search(output, p) and not re.match(scratch, p)][:20]
         if not named:
             return home
         _, text = await self.shell(f"for p in {' '.join(map(shlex.quote, named))}; do [ -d \"$p\" ] && echo \"$p\"; done")
         folders = [line for line in text.splitlines() if line in named and line not in SYSTEM_FOLDERS]
+        # A project outside the working directory wins over the working directory itself.
+        folders = [f for f in folders if f != home and not f.startswith(home.rstrip("/") + "/")] or folders
         if not folders:
             return home
-        # Two folders of one project are read from their common parent; unrelated ones, the larger.
+        # Folders of one project are read from their common parent; of unrelated ones, the larger is read.
         common = posixpath.commonpath(folders)
-        if common not in SYSTEM_FOLDERS and (common != home or home in folders):
+        if common not in SYSTEM_FOLDERS:
             return common
         counts = {}
         for folder in folders:
@@ -178,12 +182,15 @@ class Task:
         elif code == 1:
             blocking += [line for line in text.splitlines() if line.startswith("DEFECT") and "does not exist" not in line][:30]
         consider += [line for line in text.splitlines() if line.startswith("note:")][:10]
-        if isinstance(register := args.get("register"), str) and register.strip():
+        register = args.get("register")
+        if register is not None and not isinstance(register, str):
+            consider.append("register must be one file path; no register was checked")
+        elif register and register.strip():
             register = posixpath.join(self.session.workdir, register.strip())
             code, text = await self.shell(f"{pw} cite {shlex.quote(register)} --docs {shlex.quote(self.docs)}", 240)
             if code:
                 consider.append(f"register {register}:\n{tools.clip(text, 7000)}")
-        sheets = args.get("calc_sheets") or []
+        sheets = [] if args.get("calc_sheets") in (None, "") else args["calc_sheets"]
         if not isinstance(sheets, list) or not all(isinstance(s, str) and s.strip() for s in sheets) or len(sheets) > MAX_SHEETS:
             consider.append(f"calc_sheets must be a list of at most {MAX_SHEETS} file paths; no sheet was re-computed")
             sheets = []

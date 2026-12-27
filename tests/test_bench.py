@@ -2,6 +2,7 @@ import asyncio
 import csv
 import json
 import math
+import os
 import platform
 import re
 import subprocess
@@ -32,13 +33,13 @@ def solve(root, name):
     """Writes the right answers, so the graders are tested from both sides."""
     out = root / "output"
     rows = {
-        "retaining-walls": [("SDC-7", "2.1", "1.5"), ("SDC-7", "2.2", "2.0"), ("SDC-7", "2.3", ""), ("GR-114_Geotechnical_Report_Rev1", "4.1", "125"),
+        "retaining-walls": [("SDC-7", "2.1", "1.5"), ("SDC-7", "2.2", "2.0"), ("SDC-7", "2.3", "middle third"), ("GR-114_Geotechnical_Report_Rev1", "4.1", "125"),
                             ("GR-114_Geotechnical_Report_Rev1", "4.2", "0.50"), ("GR-114_Geotechnical_Report_Rev1", "4.3", "3.5"), ("AD-03", "1.1", "300")],
         "pump-selection": [("MDC-2 Rev3", "2.5", "5"), ("MDC-2 Rev3", "3.1", "75"), ("MDC-2 Rev3", "3.2", "5"), ("MDC-2 Rev3", "3.3", "90"),
                            ("MDC-2 Rev3", "3.4", "1800"), ("OL-09", "1", "ductile iron"), ("OL-09", "2", "83"), ("TL-26", "1", "0.118")],
-        "feeder-sizing": [("EDS-4 Rev5", "3.2", "125"), ("EDS-4 Rev5", "3.3", ""), ("EDS-4 Rev5", "3.5", "6"), ("RFI-112", "2", "2"), ("T-2_T-3", "T-2", "0.88")],
+        "feeder-sizing": [("EDS-4 Rev5", "3.2", "125"), ("EDS-4 Rev5", "3.3", "actual load"), ("EDS-4 Rev5", "3.5", "6"), ("RFI-112", "2", "2"), ("T-2_T-3", "T-2", "0.88")],
         "fill-acceptance": [("Section_31_23_00_Fill_Rev2", "3.4.1", "95"), ("FD-07", "1", "2"), ("FD-07", "2", "92"), ("LR-58", "1", "127.4"), ("LR-58", "2", "115.2")],
-        "floor-beams": [(d + (" Rev2" if d == "SDC-9" else ""), c, v) for d, c, v in heldout.REQUIRED],
+        "floor-beams": [(d + (" Rev2" if d == "SDC-9" else ""), c, v.split("|")[0]) for d, c, v in heldout.REQUIRED],
     }[name]
     write_csv(out / "constraint_register.csv", [{"document": d, "clause": c, "requirement": "r", "value": v, "unit": ""} for d, c, v in rows])
     for path in tasks.TASKS[name].outputs:
@@ -56,7 +57,7 @@ def solve(root, name):
     elif name == "floor-beams":
         write_csv(out / "beam_selection.csv", table(tasks.TASKS[name].columns["output/beam_selection.csv"], [(b[0], *heldout.beam_truth(b)) for b in heldout.BEAMS]))
     else:
-        write_csv(out / "density_review.csv", table("test, dry_density_pcf, compaction_pct, result, moisture_deviation_pct", [(t[0], *tasks.fill_truth(t)) for t in tasks.DENSITY_TESTS]))
+        write_csv(out / "density_review.csv", table("test, dry_density_pcf, compaction_pct, result, moisture_deviation_pct", [(t[0], *tasks.fill_truth(t), round(t[5] - (9 if t[1] == "M1" else 14), 1)) for t in tasks.DENSITY_TESTS]))
 
 
 @pytest.mark.parametrize("name", tasks.TASKS)
@@ -92,7 +93,7 @@ def test_a_missing_memo_or_column_costs_points(tmp_path, name):
     register = tmp_path / "output/constraint_register.csv"
     whole = register.read_text()
     register.write_text(whole.replace("requirement", "note", 1))
-    assert {c.name for c in task.grade(tmp_path) if not c.met} == {"all-columns-present"}
+    assert "all-columns-filled" in {c.name for c in task.grade(tmp_path) if not c.met}
     register.write_text(whole)
     memo = next(tmp_path / p for p in task.outputs if p.endswith(".md"))
     memo.write_text("See the table.")
@@ -113,12 +114,59 @@ def test_register_numbers_are_compared_whole_and_with_their_sign(tmp_path):
     for wrong in ("2", "12", "-125", "1557", "3", "25"):
         assert not grade(("1", wrong), ("2", "300"))["register-complete"], wrong
     assert not grade(("1", "125"), ("2", "-300"))["register-complete"]
+    assert not grade(("1", "125e3"), ("2", "300"))["register-complete"] and grade(("1", "1.25e2"), ("2", "300"))["register-complete"]
+
+
+@pytest.mark.parametrize(("name", "key"), [
+    ("EDS-4 Rev5", "EDS-4@Rev5"), ("EDS-4", "EDS-4@Rev5"), ("project/standards/EDS-4_Electrical_Design_Standard_Rev5.md", "EDS-4@Rev5"),
+    ("eds4 revision 5", "EDS-4@Rev5"), ("EDS-41 Rev5", ""), ("EDS-4 Rev 4", "!old"), ("EDS-4_Electrical_Design_Standard_Rev_4.md", "!old"),
+    ("EDS-4 Rev 9", ""), ("RFI-112_Response.md", "RFI-112"), ("RFI-1120", ""), ("standard", ""),
+])
+def test_the_grader_knows_a_document_by_its_whole_number(name, key):
+    assert tasks.cited_document(name, {"EDS-4@Rev5": {}, "EDS-4 Rev4!old": {}, "RFI-112": {}}) == key
+
+
+@pytest.mark.parametrize(("name", "file", "change"), [
+    ("feeder-sizing", "feeder_sizing.csv", lambda t: re.sub(r",x$", ",", t, flags=re.M)),
+    ("feeder-sizing", "feeder_sizing.csv", lambda t: t.replace("F-01", "F-01,8,1,7,bad\nF-01", 1)),
+    ("pump-selection", "comparison.csv", lambda t: t.replace("ACCEPTED", "BROKEN")),
+    ("pump-selection", "comparison.csv", lambda t: re.sub(r",x$", ",", t, flags=re.M)),
+    ("pump-selection", "constraint_register.csv", lambda t: t.replace("ductile", "cast")),
+    ("fill-acceptance", "density_review.csv", lambda t: re.sub(r",[-\d.]+$", ",99999", t, flags=re.M)),
+    ("retaining-walls", "constraint_register.csv", lambda t: t.replace("middle third", "")),
+])
+def test_a_damaged_answer_loses_points(tmp_path, name, file, change):
+    task = tasks.TASKS[name]
+    tasks.write_inputs(task, tmp_path)
+    solve(tmp_path, name)
+    path = tmp_path / "output" / file
+    before = path.read_text().replace("\r", "")
+    after = change(before)
+    assert after != before
+    path.write_text(after)
+    assert tasks.score(task.grade(tmp_path)) < 1
 
 
 def test_configurations_do_not_depend_on_the_environment():
     names = {frozenset(c) for c in run.CONFIGS.values()}
     used = set(re.findall(r'flag\("(PW_\w+)"', (Path(run.__file__).parent.parent / "harness.py").read_text()))
     assert names == {frozenset(used)}
+
+
+def test_nothing_in_the_shell_changes_a_configuration(monkeypatch, tmp_path):
+    monkeypatch.setattr(sys, "argv", ["run", "--model", "gemini-helium", "--venv", "v", "--work", "w", "--task", "feeder-sizing"])
+    monkeypatch.setattr(run, "RESULTS", tmp_path)
+    for name in ("PW_MAX_CALLS", "PW_REVIEW_CALLS", "PW_MAX_DOLLARS", "PW_COMPACT_AT"):
+        monkeypatch.setenv(name, "0")
+    seen = {}
+
+    async def one(name, config, args):
+        seen.update({k: v for k, v in os.environ.items() if k.startswith("PW_")})
+        return {"score": 0, "met": 0, "criteria": 1, "dollars": 0, "minutes": 0, "missed": [], "error": ""}
+
+    monkeypatch.setattr(run, "one", one)
+    asyncio.run(run.main())
+    assert seen == {**run.CONFIGS["full"], "PW_MAX_DOLLARS": "1.0"}
 
 
 def test_a_capped_run_needs_a_price(monkeypatch):

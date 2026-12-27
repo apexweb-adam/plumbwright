@@ -38,6 +38,7 @@ def documents(trajectory: dict) -> list[docs.Document]:
         if OWN.search(name) and not name.startswith("/tmp/txt"):  # noqa: S108
             return
         text = re.sub(r"^\W*PAGE.*$", "", text, flags=re.M | re.I)
+        text = re.sub(r"^(?:\[Heading \d\] |\d{2,}:)", "", text, flags=re.M)  # Marks of the agent's own print and of grep -n.
         if len(text) > len(texts.get(name, "")):
             texts[name] = text
 

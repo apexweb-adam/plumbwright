@@ -9,7 +9,7 @@ import pytest
 
 import taskbridge
 from plumbwright import agent, tools
-from plumbwright.models import Call, ContextOverflow, ModelError, Rejected, Result, Turn
+from plumbwright.models import Call, ContextOverflow, Gemini, ModelError, Rejected, Result, Turn
 from plumbwright.toolkit import docs, gate, register, units
 from tests.fakes import DiskSession, ScriptedModel
 from tests.test_harness import run, say, world  # noqa: F401  (a fixture)
@@ -77,7 +77,7 @@ def test_an_unfinished_file_check_is_not_a_pass(world):  # noqa: F811
     assert run(task) == "ok" and "did not finish (exit code 137)" in say(model.seen[3][1])
 
 
-@pytest.mark.parametrize("sheets", [3, "calc.txt", [1], [""], {"a": 1}, ["x"] * 50])
+@pytest.mark.parametrize("sheets", [3, "calc.txt", [1], [""], {"a": 1}, ["x"] * 50, 0, False, {}])
 def test_a_bad_list_of_calculation_sheets_gets_a_reason(world, sheets):  # noqa: F811
     out = str(world.root / "output/a.csv")
     script = finished(out)[:2] + [[("finish", {"summary": "ok", "calc_sheets": sheets})], [("finish", {"summary": "ok"})]]
@@ -101,6 +101,12 @@ def test_named_input_folders_come_before_the_working_directory(world, tmp_path):
     assert find("Read @/fs/job/specs and @/fs/job/drawings/.") == "/fs/job"
     assert find("Read `@/fs/job/specs/a.md`.") == "/fs/job/specs"
     assert find("Write @/app/output/a.csv.") == find("Do it.") == "/app"
+    for folder in ("app/plans", "app/spec", "app/tmp"):
+        (tmp_path / folder).mkdir()
+    assert find("Read @/app/plans and @/app/spec.") == "/app" and find("Read @/app. Scratch @/app/tmp.") == "/app"
+    assert find("Read @/app/plans.") == "/app/plans"
+    session.workdir = str(tmp_path / "fs/job/specs")
+    assert find("The project is @/fs/job.") == "/fs/job"
 
 
 # The conversation -----------------------------------------------------------------------------------------------------
@@ -143,6 +149,21 @@ def test_a_request_the_api_will_never_take_is_not_sent_again(world):  # noqa: F8
     assert len(model.seen) == 1
 
 
+def test_no_time_left_means_no_model_call(world):  # noqa: F811
+    task, _, model = world([LOOK] * 3, seconds=0)
+    run(task)
+    assert not model.seen
+
+
+def test_broken_arguments_from_gemini_get_a_reason():
+    async def events():
+        yield {"candidates": [{"content": {"parts": [{"functionCall": {"name": "finish", "args": ["ok"]}, "thoughtSignature": "s"}]}, "finishReason": "STOP"}]}
+
+    reply = asyncio.run(Gemini("gemini-helium", "https://g", "k").read(events()))
+    assert "_unreadable" in reply.turn.calls[0].args and isinstance(reply.turn.raw[0]["functionCall"]["args"], dict)
+    assert reply.turn.raw[0]["thoughtSignature"] == "s" and "finish" in agent.digest([reply.turn])
+
+
 def test_a_file_that_is_not_an_image_never_reaches_the_model(tmp_path):
     (tmp_path / "a.png").write_bytes(PNG[:20])
     box = tools.Toolbox(DiskSession(tmp_path, ""), [tools.VIEW])
@@ -174,6 +195,23 @@ def test_a_failed_handover_leaves_no_request_behind():
     with pytest.raises(ModelError):
         asyncio.run(a.compact())
     assert [t.text for t in a.turns] == ["task", "x"]
+
+
+def test_remote_tools_cannot_take_the_names_of_the_lookup_tools(tmp_path):
+    box = tools.Toolbox(DiskSession(tmp_path, ""), [tools.BASH])
+
+    async def call(args):
+        return "remote"
+
+    for name in ("find_tools", "call_tool", *(f"read_part_{n}" for n in range(52))):
+        box.add_remote({"name": name}, call)
+    box.fold()
+
+    def use(name, args):
+        return asyncio.run(box.run(Call("1", name, args))).text
+
+    assert "read_part_13" in use("find_tools", {"query": "read_part_13"})
+    assert use("call_tool", {"name": "read_part_13", "arguments": {}}) == use("call_tool", {"name": "mcp_find_tools", "arguments": {}}) == "remote"
 
 
 def test_a_large_tool_catalog_is_looked_up_instead_of_declared(tmp_path):
@@ -226,6 +264,42 @@ def test_a_number_must_agree_in_sign_and_size(value, unit, good):
     assert (register.check_row(2, row, library) == []) is good
 
 
+@pytest.mark.parametrize(("text", "value", "unit", "good"), [
+    ("Efficiency shall be 85%.", "0.85", "", True), ("Efficiency shall be 85%.", "0.85", "%", False), ("Efficiency shall be 85%.", "0.85", "kV", False),
+    ("Efficiency shall be 85%.", "85", "percent", True), ("Pressure shall be 80 psi.", "8000", "%", False), ("Tilt shall be -.75 degrees.", "-0.75", "", True),
+    ("Tilt shall be -.75 degrees.", "0.75", "", False), ("Tilt shall be -.75 degrees.", "-.75", "deg", True),
+])
+def test_percent_is_converted_only_where_it_is_written(text, value, unit, good):
+    library = register.Library([docs.make_document("BB-4.md", f"1. {text}\n")])
+    assert (register.check_row(2, {"document": "BB-4.md", "clause": "1", "value": value, "unit": unit}, library) == []) is good
+
+
+@pytest.mark.parametrize(("clause", "found"), [("8", False), ("1(b)", False), ("8.5", False), ("1", True), ("2(a)", True), ("2(c)", False), ("Note 4", True), ("7.3", True)])
+def test_a_measurement_does_not_make_a_clause(clause, found):
+    text = "1. Clearances shall be at least 8 mm.\n8 mm is the least.\n2. Bolts: (a) M16, b) M20.\nSee note 4.\n| 7.3 | anchors |\n"
+    library = register.Library([docs.make_document("BB-4.md", text)])
+    assert (not register.check_row(2, {"document": "BB-4.md", "clause": clause, "value": ""}, library)) is found
+
+
+def test_an_exact_path_and_a_live_document_come_first():
+    library = register.Library([docs.make_document("archive/criteria.md", "1. Limits shall be 12 mm."), docs.make_document("criteria.md", "1. Limits shall be 15 mm.")])
+    for name in ("criteria.md", "Criteria (criteria.md)"):
+        assert not register.check_row(2, {"document": name, "clause": "1", "value": "15"}, library)
+
+
+@pytest.mark.parametrize(("path", "text", "name", "found"), [
+    ("DC-1.md", "1. Limits shall be 2 mm.", "DC-2", False), ("DC-1.md", "", "DC 1", True), ("specs/EDS26_standard.md", "", "EDS-26", True),
+    ("specs/EDS-261.md", "", "EDS-26", False), ("Section_31_23_00_Fill.md", "", "Spec 31 23 00", True), ("letter.md", "# OL-09 Owner letter\n", "OL-09 Owner letter", True),
+    ("asce7-16_wind.pdf", "", "ASCE 7-16 wind", True),
+])
+def test_a_document_number_is_compared_whole(path, text, name, found):
+    assert (register.Library([docs.make_document(path, text)]).resolve(name) is not None) is found
+
+
+def test_labels_after_a_colon_or_a_page():
+    assert register.clause_labels("Clause: 2") == ["2"] and register.clause_labels("p. 7, 2") == ["2"] and register.clause_labels("2.1: at 4.5 m") == ["2.1"]
+
+
 def test_a_dash_between_two_numbers_is_not_a_minus():
     assert register.contains("from 5 -10 mm", 10) and register.contains("3-5 days", 5) and not register.contains("at -10 °C", 10)
 
@@ -262,7 +336,14 @@ def test_a_wrapped_line_that_starts_with_a_value_is_not_a_clause():
     assert labels("3.4 Compaction\n3.5 In yard areas compact to 90 percent.\n3.6 A lift that fails is reworked.") == ["3.4", "3.5", "3.6"]
 
 
+def test_a_clause_may_start_with_a_word_that_is_also_a_unit():
+    assert labels("1.1 Other.\n1.2 AC power shall be supplied.") == ["1.1", "1.2"]
+    assert labels("2.1 Structural design requirements for the complete assembly\n2.2 A cable shall be copper.\n2.3 Other.") == ["2.1", "2.2", "2.3"]
+
+
 @pytest.mark.parametrize(("path", "text", "stale"), [
+    ("Void_Ratio_Test.pdf", "VOID RATIO TEST", False), ("a.md", "VOID SPACE REQUIREMENTS", False), ("a.md", "VOID", True), ("a.md", "VOID - DO NOT USE", True),
+    ("a.md", "Status: Replaced by Rev 3", True), ("a.md", "SUPERSEDED - FOR REFERENCE ONLY", True),
     ("Superseding_Addendum_2.md", "", False), ("Void_Ratio_Test.pdf", "", False), ("specs/archive_room_finishes.md", "", False),
     ("Rev2_supersedes_Rev1.md", "", False), ("a.md", "# Spec\nStatus: Issued for construction, supersedes Rev 1", False),
     ("a.md", "Status: void ratio report", False), ("a.md", "# Spec\nStatus: Superseded by Rev 2", True), ("a.md", "| Status | WITHDRAWN |", True),
@@ -278,6 +359,8 @@ def test_only_a_document_that_is_replaced_is_stale(path, text, stale):
 def test_milli_and_mega_never_mean_the_same():
     both = [(units.lookup(f"m{u}"), units.lookup(f"M{u}")) for u in ("ohm", "Wh", "W", "V", "VA", "J", "N", "Pa", "A", "L", "Hz", "var")]
     assert all(small[1] == large[1] and large[0] / small[0] == pytest.approx(1e9) for small, large in both)
+    for small, large in (("mOhm", "MOhm"), ("mVAR", "MVAR"), ("mWH", "MWH")):
+        assert units.evaluate(f"1 {large}").si / units.evaluate(f"1 {small}").si == pytest.approx(1e9)
     assert units.convert("5 mΩ", "ohm") == pytest.approx(0.005) and units.convert("5 MΩ", "ohm") == pytest.approx(5e6)
 
 
@@ -290,6 +373,8 @@ def test_a_failed_name_on_either_side_of_a_check_is_reported():
 def test_equal_values_in_two_units_meet_an_inclusive_limit():
     steps = units.run_sheet("check 1 ft <= 12 in\ncheck 1 ft >= 12 in\ncheck 1 ft < 12 in\ncheck 12.01 in <= 1 ft\ncheck 0.3 m <= 0.1 m * 3")
     assert [s.ok for s in steps] == [True, True, False, False, True]
+    steps = units.run_sheet("check 1e-4 <= 0.0001\ncheck 2e3 >= 1999\ncheck 1 ft - 12 in <= 0 in\ncheck 0.1 m + 0.2 m - 0.3 m <= 0 m\ncheck 1.5e-3 m == 1")
+    assert [s.ok for s in steps] == [True] * 4 + [False]
 
 
 # Files ----------------------------------------------------------------------------------------------------------------
@@ -318,7 +403,14 @@ def test_a_damaged_file_is_a_defect_and_not_a_crash(tmp_path):
 def test_only_error_cells_are_errors():
     assert not blocking("a.xlsx", book('<c r="A1" t="inlineStr"><is><t>No #REF! errors remain.</t></is></c>'))
     assert "error cells" in blocking("a.xlsx", book('<c r="A1" t="e"><f>B1/0</f><v>#DIV/0!</v></c>'))[0]
-    assert "error cells" in blocking("a.xlsx", book('<c r="A1"><f>SUM(#REF!)</f></c>'))[0]
+    assert "error cells" in blocking("a.xlsx", book('<c r="A1"><f>SUM(#REF!)</f><v>0</v></c>'))[0]
+    for fine in ('<c r="A1"><f>COUNTIF(A1:A5,"#REF!")</f><v>1</v></c>', '<c r="A1" t="inlineStr"><is><t>#N/A</t></is></c>', '<c r="A1" t="e"><v>#N/A</v></c>'):
+        assert not blocking("a.xlsx", book(fine))
+
+
+@pytest.mark.parametrize(("path", "data"), [("a.jpg", b"\xff\xd8\xff"), ("a.webp", b"RIFF0000WEBP"), ("a.png", b"\x89PNG\r\n\x1a\n")])
+def test_a_cut_off_image_is_a_defect(path, data):
+    assert "not a complete" in blocking(path, data)[0] and not gate.image_type(data)
 
 
 @pytest.mark.parametrize(("path", "data"), [("a.json", b'{"x": NaN}'), ("a.json", b"[Infinity]"), ("a.csv", b'a,b\n1,"open\n2,3\n')])
@@ -338,3 +430,24 @@ def test_shorten_can_cut_the_newest_turns():
     call = Call("1", "bash", {})
     turns = [Turn("user", "t"), Turn("model", calls=[call]), Turn("tools", results=[Result(call, "x" * 5000)])]
     assert agent.shorten(turns)[1] == 0 and agent.shorten(turns, 0, 200)[1] > 4000
+
+
+def test_clauses_are_found_the_way_codes_and_reports_number_them():
+    labels = register.clause_labels
+    assert labels("1926.451(f)(6)") == ["1926.451(f)(6)"] and labels("29 CFR 1926.451 (c)(1)") == ["1926.451(c)(1)"]
+    assert labels("7 (ASCE 7-22 Section 12.12.2)") == ["7"] and labels("2 (Table 2-1)") == ["2", "table 2-1"]
+    assert labels("(c)(1)(ii)") == ["(c)(1)(ii)"] and labels("ROOF-A2") == [] and register.numbers("see 5.3.2.3") == []
+    rule = docs.make_document("29_CFR_1926.txt", "\n".join([
+        "§ 1926.451 General requirements.", "(a) Capacity.", "(1) Support 4 times the load.", *["More text."] * 20,
+        "(f) Use. (1) Do not overload.", "See paragraph", "(f)(6) of this section.", "(6)(i) Keep 10 feet from lines.", "§ 1926.452 Additional requirements.", "(g) Other.", "(9) Use 7 bolts."]))
+    assert "10 feet" in register.find_sections(rule, "1926.451(f)(6)")[0].text
+    assert "10 feet" in register.find_sections(rule, "1926.451(f)(6)(i)")[0].text
+    assert register.find_sections(rule, "1926.451(g)(9)") == [] and register.find_sections(rule, "1926.451(f)(7)") == []
+    assert "10 feet" in register.find_sections(rule, "(f)(6)")[0].text and "overload" in register.find_sections(rule, "1926.451(f)(1)")[0].text
+    assert register.Library([docs.make_document("10_CFR_Part_436_2024.txt", "Energy")]).resolve("10 CFR 436")
+    library = register.Library([rule])
+    assert register.check_row(2, {"document": "29 CFR 1926", "clause": "1926.451(f)(6)", "value": "10", "unit": "ft"}, library) == []
+    report = docs.make_document("criteria.md", "Chapter 2 Loads\nLive load is 40 psf.\n\n 3 Dead loads\n  Roofing 4.5 psf\n16  0.0598  3.1\n"
+                                               "3.1 Snow\nSnow is 30 psf.\nAppendix A.2 Files\nEight.\n")
+    assert register.find_sections(report, "2") and register.find_sections(report, "A.2") and not register.find_sections(report, "16")
+    assert {"4.5", "30"} <= set(" ".join(s.text for s in register.find_sections(report, "3")).split())

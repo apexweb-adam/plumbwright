@@ -10,7 +10,7 @@ from typing import NamedTuple
 from . import docs, units
 
 MAX_CLAUSES, MAX_NUMBERS = 3, 8
-NUMBER = re.compile(r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?|(?<![\w.])\.\d+")
+NUMBER = re.compile(r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?!\.?\d)(?:[eE][-+]?\d+)?|(?<![\w.])[-+]?\.\d+")
 # Codes, dates and revision marks carry digits that are names, not values.
 NAMES = re.compile(r"\b(?=[\w./-]*[A-Za-z])(?=[\w./-]*\d)[A-Za-z][\w./-]*\b|\b\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\b"
                    r"|\b\d+\s+CFR\b|\b(?:Rev(?:ision)?|Section|Table|Note|Item|Clause|cl|Chapter|Fig(?:ure)?)\.?\s*[\w.-]+", re.I)
@@ -93,12 +93,17 @@ def same(a: float, b: float) -> bool:
 PERCENT = re.compile(r"\s*(?:%|percent\b|per cent\b|pct\b|percentage\b)", re.I)
 
 
-def contains(text: str, value: float, percent: bool = False) -> bool:
-    """Whether the text states the number. `0.95` answers to `95 percent`, and `95 %` to `0.95`, only when the percent is written."""
+def contains(text: str, value: float, kind: str = "") -> bool:
+    """Whether the text states the number. `kind` is what the row gives the number: `percent`, `bare` or another unit.
+
+    A bare 0.95 answers to `95 percent` in the text, and `95 percent` to a bare 0.95. Nothing else is converted.
+    """
     def agrees(n: float, end: int) -> bool:
-        if PERCENT.match(_plain(text), end):
-            return same(value * 100, n)
-        return percent and same(value, n * 100)
+        plain = _plain(text)
+        if PERCENT.match(plain, end):
+            return kind == "bare" and same(value * 100, n)
+        after = UNIT_AFTER.match(plain, end)
+        return kind == "percent" and same(value, n * 100) and not (after and units.parse_unit(after[1]))
 
     return any(same(value, n) or agrees(n, end) for n, end in _number_spans(text))
 
@@ -116,12 +121,20 @@ def units_after(text: str, value: float) -> list[tuple[str, units.Quantity | Non
     return found
 
 
+REGULATION = r"\d{3,4}\.\d{1,4}(?:\([A-Za-z0-9]{1,4}\))+|\d{4}\.\d{1,4}|(?:\([a-z0-9]{1,4}\)){2,}"  # 1926.451(f)(6), or (f)(6) alone.
+REMARK = r"(?:\(\w+\))*\s*(?:,|and\b|or\b|to\b|through\b|of\s+this)"  # "(f)(6) of this section" only mentions the paragraph.
+KINDS = r"(?:section|sec\.?|clause|cl\.?|article|art\.?|paragraph|para\.?|chapter|appendix|annex|note|item|table|figure|fig\.?|§)\s*"
+
+
 def clause_labels(cell: str) -> list[str]:
     """Clause numbers named in a register cell: `Section 3.2; Notes 4.1 and 4.2` gives three."""
-    cell = re.split(r":\s", cell, maxsplit=1)[0]
-    cell = re.sub(r"\b\d+\s+CFR\b|\b(?:pages?|pp?|pg|sheets?|sht)\b\.?\s*\d+(?:\s*(?:-|to|and|,)\s*\d+)*", " ", cell, flags=re.I)
+    cell = re.split(r"(?<=\d):\s|(?<=\)):\s", cell, maxsplit=1)[0]
+    cell = re.sub(r"\b\d+\s+CFR\b|\b(?:pages?|pp?|pg|sheets?|sht)\b\.?\s*\d+(?:\s*(?:-|to)\s*\d+)?", " ", cell, flags=re.I)
+    if re.match(r"\W*(?:[A-Za-z.]+\s+)?\d", cell):
+        cell = re.sub(r"\([^()]*\b[A-Z]{2,}[ -]?\d[^()]*\)", " ", cell)  # "7 (ASCE 7-22 Section 12.12)": the clause of another document.
+    cell = re.sub(r"(?<=\d)\s+(?=\([a-z0-9]{1,3}\)(?:\(|\W|$))", "", cell)
     labels = []
-    for match in re.finditer(rf"(?P<table>table\s+)?(?<![\w.])(?P<label>{docs.LABEL})(?![\w])", cell, re.I):
+    for match in re.finditer(rf"(?P<table>table\s+)?(?<![\w.])(?<![A-Za-z]{{2}}-)(?P<label>{REGULATION}|{docs.LABEL})(?![\w])", cell, re.I):
         label = match["label"].rstrip(".")
         labels.append(f"table {label}" if match["table"] else label)
     return list(dict.fromkeys(labels))
@@ -133,13 +146,43 @@ def find_sections(document: docs.Document, label: str) -> list[docs.Section]:
     if exact:
         return exact
     bare = wanted.removeprefix("table ")
-    # A lettered part, "3.2(b)" or "C4", may only be printed inside the text of its parent.
-    parent = re.sub(r"(?:\([a-z0-9]+\)|[a-z])$", "", bare)
-    if parent and parent != bare:
-        return find_sections(document, parent)
-    pattern = re.compile(rf"(?<![\w.]){re.escape(bare)}(?![\w]|\.\d)", re.I)
+    if re.fullmatch(REGULATION, bare):
+        return _paragraph(document, bare)
+    # A lettered part, "3.2(b)", may only be printed inside the text of its parent.
+    if part := re.fullmatch(r"(.+?)(?:\(([a-z0-9]+)\)|(?<=\d)([a-z]))", bare):
+        marker = re.compile(rf"(?<![\w.])\(?{part[2] or part[3]}[).]", re.I)
+        if inside := [s for s in find_sections(document, part[1]) if marker.search(s.text)]:
+            return inside
+    # A label that is not a heading: named with its kind, or first on its line. "8 mm" is not clause 8.
+    # Of "3 Dead loads" the words tell that it is one.
+    alone = r"(?=[.):|]|\s*$|(?-i:\s+(?:[A-Z][a-z]{2,}|[A-Z]+-[A-Z]*\d)))" if bare.isdigit() else ""
+    pattern = re.compile(rf"(?:^[\W_]*{re.escape(bare)}{alone}|{KINDS}{re.escape(bare)})(?!\w|\.\d|\s*%)", re.I)
     lines = document.text.splitlines()
-    return [docs.Section(label, "", "\n".join(lines[max(0, i - 1): i + 12])) for i, line in enumerate(lines) if pattern.search(line)]
+    found = [docs.Section(label, "", "\n".join(lines[max(0, i - 1): i + 12])) for i, line in enumerate(lines) if pattern.search(line)]
+    # A whole chapter is also everything under it.
+    return found + [s for s in document.sections if bare.isdigit() and s.label.startswith(f"{bare}.")] if found else []
+
+
+def _paragraph(document: docs.Document, label: str) -> list[docs.Section]:
+    """`1926.451(f)(6)`: from the heading of the section to its paragraph `(f)`, and from there to `(6)`."""
+    number, parts = label.split("(")[0], re.findall(r"\((\w+)\)", label)
+    text, found = document.text, []
+    heading = rf"^\W*(?:\d+\s+CFR\s+)?{re.escape(number)}(?![\w(]|\.\d)" if number else r"\A"
+    for start in re.finditer(heading, text, re.M | re.I):
+        at, end = start.end(), len(text)
+        if number and (following := re.compile(r"^\W*\d{3,4}\.\d+\s+[A-Z]", re.M).search(text, at)):
+            end = following.start()
+        for depth, part in enumerate(parts):
+            line = re.compile(rf"(?:^\W*|[.:—)]\s*)\({re.escape(part)}\)(?!{REMARK})", re.M | re.I).search(text, at - (depth > 0), end)
+            if not line:
+                break
+            at = line.end()
+            if depth == 0 and part.isalpha() and len(part) == 1:
+                following = re.compile(rf"^\({chr(ord(part) + 1)}\)\s", re.M | re.I).search(text, at, end)
+                end = following.start() if following else end
+        else:
+            found.append(docs.Section(label, "", "\n".join(text[at:end].splitlines()[:40])))
+    return found
 
 
 class Library:
@@ -160,39 +203,44 @@ class Library:
         return {w for w in WORD.findall(text) if w not in COMMON}
 
     @staticmethod
-    def _digits(words: set[str]) -> set[str]:
-        """`eds26` in a file name also answers to 26."""
-        return {d for w in words for d in re.findall(r"\d+", w)}
+    def _identity(number: str) -> re.Pattern[str]:
+        """Finds a document number however it is separated: `EDS-26`, `EDS_26` and `eds26` are one name, `EDS-261` is another."""
+        parts = re.findall(r"[A-Za-z]+|\d+", number)
+        if re.match(r"[A-Za-z]+\s", number) and len(parts) > 1:
+            parts = parts[1:]  # "Spec 23 25 16": the word before the number is not part of it.
+        return re.compile(r"(?<![A-Za-z0-9])" * parts[0].isalpha() + r"(?<!\d)" + r"[\W_]*(?:part[\W_]*)?".join(parts) + r"(?!\d)", re.I)
 
     def resolve(self, name: str) -> docs.Document | None:
         """The document that shares the most distinctive words with `name`, or None when the match is weak."""
         cleaned = name.strip().lower()
-        for document in self.documents:
-            path = document.path.lower()
-            if cleaned and (cleaned == path or path.endswith("/" + cleaned)):
-                return document
+        if cleaned:
+            named = [d for d in self.documents if d.path.lower() == cleaned] or [d for d in self.documents if d.path.lower().endswith("/" + cleaned)]
+            if named:
+                return min(named, key=lambda d: (bool(d.stale), len(d.path)))
         # A file name anywhere in the cell decides: "Drawings index (drawings/README.txt)".
         for file in re.findall(r"[\w./-]+\.[a-z]{2,4}\b", cleaned):
             exact = [d for d in self.documents if f"/{d.path.lower()}".endswith("/" + file.lstrip("./"))]
-            if len(exact) == 1:
-                return exact[0]
+            if exact:
+                return min(exact, key=lambda d: (bool(d.stale), len(d.path)))
         # What follows a bracket is a remark: "Spec 23 25 16 (March 2023)".
         wanted = self._tokens(re.sub(r"\([^)]*\)", " ", name)) or self._tokens(name)
         revision = {w for w in wanted if re.fullmatch(r"rev(\d{1,2}|[a-z])", w)}
         # CX-02 is not CX-01: when the title carries a number, the document must carry the same one.
         titled = re.sub(r"\([^)]*\)|\brev(?:ision|\.)?\s*\w+", " ", name, flags=re.I)
         first = DOCUMENT_NUMBER.search(titled)
-        identity = {w for w in WORD.findall(first.group().lower()) if any(c.isdigit() for c in w)} if first else set()
+        identity = self._identity(first.group()) if first else None
         ranked = []
         for document, words, path_words in zip(self.documents, self._words, self._paths):
             hits = wanted & words
-            if not identity <= words | self._digits(path_words):
+            if identity and not (identity.search(document.path) or identity.search(document.text[:400])):
                 continue
+            if identity:
+                hits |= wanted & set(WORD.findall(first.group().lower()))
             share = len(hits) / len(wanted) if wanted else 0
             own = {w for w in path_words if re.fullmatch(r"rev(\d{1,2}|[a-z])", w)}
             if revision and own and not revision & own:
                 share *= 0.6  # Another revision of the document that was named.
-            score = share * sum(self._weight[w] * (2 if w in path_words else 1) for w in hits)
+            score = share * sum(self._weight.get(w, 1.0) * (2 if w in path_words else 1) for w in hits)
             ranked.append((score * (0.9 if document.stale else 1), share, document))
         if not ranked:
             return None
@@ -233,24 +281,25 @@ def check_row(number: int, cells: dict[str, str], library: Library) -> list[Find
             findings.append(fault("unknown-clause", f"clause {label} is not in {document.path}"))
         sections.extend(hits)
     claimed = numbers(value)
-    percent = bool(re.search(r"%|\bper ?cent|\bpct\b", f"{value} {unit}", re.I))
+    measured = units.parse_unit(unit) is not None or any(q for n in claimed for _, q in units_after(value, n))
+    kind = "percent" if re.search(r"%|\bper ?cent|\bpct\b", f"{value} {unit}", re.I) else "other" if measured else "bare"
     if len(claimed) > MAX_NUMBERS:
         findings.append(fault("too-many-numbers", f"{len(claimed)} numbers in one row, the limit is {MAX_NUMBERS}: split it"))
     if not sections:
-        if not labels and claimed and not any(contains(document.text, n, percent) for n in claimed):
+        if not labels and claimed and not any(contains(document.text, n, kind) for n in claimed):
             findings.append(fault("number-not-in-document", f"none of the numbers in {value[:60]!r} is in {document.path}"))
         return findings
     cited = "\n".join(_body(s.text) for s in sections)
     for n in claimed:
-        if contains(cited, n, percent):
+        if contains(cited, n, kind):
             findings.extend(_unit_findings(fault, cited, n, value, unit, claimed))
             continue
-        elsewhere = [s.label for s in document.sections if contains(_body(s.text), n, percent)]
+        elsewhere = [s.label for s in document.sections if contains(_body(s.text), n, kind)]
         if elsewhere:
             narrow = [e for e in elsewhere if not any(docs.is_child(o, e) for o in elsewhere)]
             where = ", ".join(list(dict.fromkeys(narrow))[:3])
             findings.append(fault("number-in-other-clause", f"{n:g} is not in clause {', '.join(labels)}; it is in {where}"))
-        elif contains(document.text, n, percent):
+        elif contains(document.text, n, kind):
             findings.append(fault("number-in-other-clause", f"{n:g} is in {document.path} but not in clause {', '.join(labels)}"))
         else:
             findings.append(fault("number-not-in-document", f"{n:g} is not in {document.path}: cite the stated value, "

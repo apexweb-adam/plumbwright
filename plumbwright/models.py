@@ -113,6 +113,10 @@ def _json(text: str) -> dict[str, Any]:
     return value if isinstance(value, dict) else {"_unreadable": text[:500]}
 
 
+def _object(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {} if value is None else {"_unreadable": str(value)[:500]}
+
+
 class Model:
     """A model behind one API. Subclasses build the request and read the stream."""
 
@@ -235,7 +239,10 @@ class Gemini(Model):
         calls = []
         for number, part in enumerate(merged):
             if call := part.get("functionCall"):
-                calls.append(Call(call.get("id") or f"call-{number}", call.get("name", ""), call.get("args") or {}))
+                args = _object(call.get("args"))
+                calls.append(Call(call.get("id") or f"call-{number}", str(call.get("name") or ""), args))
+                if args is not call.get("args"):  # The API would refuse the whole conversation over a broken call.
+                    merged[number] = {**part, "functionCall": {**call, "args": args}}
         text = "".join(p["text"] for p in merged if p.get("text") and not p.get("thought"))
         turn = Turn("model", text, calls, raw=merged or [{"text": "(no reply)"}])
         return Reply(turn, usage, finish == "MAX_TOKENS")
@@ -300,7 +307,7 @@ class Claude(Model):
         for index, text in partial.items():
             blocks[index]["input"] = _json(text)
         content = [b for _, b in sorted(blocks.items()) if b.get("type") != "text" or b.get("text")]
-        calls = [Call(b["id"], b["name"], b.get("input") or {}) for b in content if b.get("type") == "tool_use"]
+        calls = [Call(b["id"], b["name"], _object(b.get("input"))) for b in content if b.get("type") == "tool_use"]
         text = "".join(b["text"] for b in content if b.get("type") == "text")
         cached = counts.get("cache_read_input_tokens", 0)
         prompt = counts.get("input_tokens", 0) + cached + counts.get("cache_creation_input_tokens", 0)

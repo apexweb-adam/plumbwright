@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import sys
 import zipfile
 from collections import Counter
@@ -44,8 +45,9 @@ def main(root: Path) -> dict:
         files = [p for p in sorted((folder / "files").rglob("*")) if p.is_file()] if (folder / "files").is_dir() else []
         wanted = {n for p in files for n in names_inside(p)}
         steps = json.loads((folder / "trajectory.json").read_text())["steps"]
+        named = re.compile("|".join(rf"(?<![\w.-]){re.escape(n)}(?![\w-])" for n in wanted) or r"(?!)")
         first = next((i for i, step in enumerate(steps, 1) for call in step.get("tool_calls") or []
-                      if any(n in json.dumps(call.get("arguments", {})) for n in wanted)), None)
+                      if named.search(json.dumps(call.get("arguments", {})).replace("\\n", " "))), None)
         defects = [d for p in files for d in gate.inspect(p.name, p.read_bytes())]
         rows.append({"task": name, "reward": entry["reward"], "band": band(entry["reward"], len(files)), "files": len(files), "steps": len(steps),
                      "first_mention_step": first,

@@ -69,7 +69,7 @@ The rows come from documents with numbered clauses.
 
 A wrong clause escapes when it happens to contain the same number.
 
-**On real rows.** For 813 rows the logs show text of the cited document. 605 passed: 428 against a specific clause, 167 against a whole table or letter, and 10 whose clause reference could not be read. The check flagged the other 208. I drew 24 at random and read the clauses: 18 flags were right, none was wrong, and six could not be decided because the log shows only part of the document. The usual fault is a computed result cited as if the clause stated it. The labels came from the AI model that helped write the checker, so they are a sanity check, not an independent measurement.
+**On real rows.** For 813 rows the logs show text of the cited document. 605 passed: 428 against a specific clause, 167 against a whole document, and 10 whose clause reference could not be read. The check flagged the other 208. I drew 24 at random and read the clauses: 18 flags were right, none was wrong, and six could not be decided because the log shows only part of the document. The usual fault is a computed result cited as if the clause stated it. The labels came from the AI model that helped write the checker, so they are a sanity check, not an independent measurement.
 
 **The uncomfortable part.** Traceable registers did not score better. The two cleanest, with 95% and 98% of such rows passing, belong to tasks that scored 0.286 and 0.316. Citing well is not designing well. The check can flag one way to lose points and says nothing about whether the beam holds.
 
@@ -113,7 +113,7 @@ A spending limit and the task clock bound every loop. When either runs low, the 
 
 ## What surprised me
 
-**The gate hardly fired.** I expected the hand-in check to do the work. It returned 5 of 23 hand-ins, always for softer findings. The cable task is where the bare loop failed most. In four of its five full runs nothing was sent back at all, so the register was complete at the first hand-in. The engineer has the same tool while it works, and its instructions say what a missing row costs. My guess is that this matters more than a gate at the end, but I did not test the parts separately.
+**The gate hardly fired.** I expected the hand-in check to do the work. It returned work in 5 of 23 full runs, always for softer findings. The cable task is where the bare loop failed most. In four of its five full runs nothing was sent back at all, so the register was complete at the first hand-in. The engineer has the same tool while it works, and its instructions say what a missing row costs. My guess is that this matters more than a gate at the end, but I did not test the parts separately.
 
 **Strict matching breaks on real documents.** My first version flagged correct rows because real registers write "cl.1.1" or "1926.451(f)(6)", or name a file by half its title. Independent reviewers found defects in four consecutive rounds before the fifth passed. Each fix has a test for the planted error and one for correct work.
 

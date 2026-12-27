@@ -67,7 +67,7 @@ def architecture() -> None:
     box(40, 90, 300, 150, "Project documents", ["PDF, DOCX, XLSX, DXF, CSV, text", "Split into numbered clauses", "Superseded files are marked", "Nothing is sent to a model here"], GREY)
     box(430, 90, 340, 150, "Engineer (sponsored model)", ["One conversation, shell and file tools", "Declares its output files early", "Reminded while no output exists yet", "Long conversations are shortened"], BLUE)
     box(860, 90, 300, 150, "Outputs folder", ["The deliverables the task asks for", "Requirements register", "Calculation sheets with units"], GREY)
-    box(430, 320, 340, 190, "Hand-in check (plain code)", ["Files exist, open, no error cells", "In the register the engineer names:", "sources are current, clauses exist,", "its numbers are there, gaps are listed", "Named calculations are redone with units"], AQUA)
+    box(430, 320, 340, 190, "Hand-in check (plain code)", ["Files exist, open, no error cells", "In the register the engineer names:", "checks sources and readable clauses,", "compares numbers and lists gaps", "Named calculations are redone with units"], AQUA)
     box(860, 320, 300, 190, "Checker (fresh context)", ["Sees the task, documents and outputs", "May not run the engineer's scripts", "Recomputes from the documents", "Reports only what it can show", "At most one pass, if budget remains"], ORANGE)
     s.line([(340, 165), (426, 165)], SOFT, 2, True)
     s.line([(770, 165), (856, 165)], SOFT, 2, True)

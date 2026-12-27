@@ -3,14 +3,14 @@
  "bands": {
   "no file delivered": 2,
   "file delivered, scored 0": 2,
-  "programme credit only (up to 0.4)": 9,
+  "scored above 0, up to 0.4": 9,
   "partial (0.4 to 0.9)": 12,
   "nearly full (over 0.9)": 4
  },
  "lost": {
   "no file delivered": 2.0,
   "file delivered, scored 0": 2.0,
-  "programme credit only (up to 0.4)": 6.257,
+  "scored above 0, up to 0.4": 6.257,
   "partial (0.4 to 0.9)": 4.313,
   "nearly full (over 0.9)": 0.184
  },
@@ -58,7 +58,7 @@
   {
    "task": "solar-supplemental-review",
    "reward": 0.207792,
-   "band": "programme credit only (up to 0.4)",
+   "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 54,
    "first_deliverable_step": 39,
@@ -68,7 +68,7 @@
   {
    "task": "pre-application-capacity-response",
    "reward": 0.230769,
-   "band": "programme credit only (up to 0.4)",
+   "band": "scored above 0, up to 0.4",
    "files": 3,
    "steps": 91,
    "first_deliverable_step": 67,
@@ -78,7 +78,7 @@
   {
    "task": "roof-deck-design",
    "reward": 0.285714,
-   "band": "programme credit only (up to 0.4)",
+   "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 97,
    "first_deliverable_step": 65,
@@ -88,7 +88,7 @@
   {
    "task": "eor-review-corrections",
    "reward": 0.301961,
-   "band": "programme credit only (up to 0.4)",
+   "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 125,
    "first_deliverable_step": 77,
@@ -100,7 +100,7 @@
   {
    "task": "wind-diaphragm-shear",
    "reward": 0.315873,
-   "band": "programme credit only (up to 0.4)",
+   "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 111,
    "first_deliverable_step": 45,
@@ -110,7 +110,7 @@
   {
    "task": "seismic-diaphragm-shear",
    "reward": 0.315966,
-   "band": "programme credit only (up to 0.4)",
+   "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 94,
    "first_deliverable_step": 3,
@@ -120,7 +120,7 @@
   {
    "task": "division-26-specifications",
    "reward": 0.34937,
-   "band": "programme credit only (up to 0.4)",
+   "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 137,
    "first_deliverable_step": 56,
@@ -132,7 +132,7 @@
   {
    "task": "mv-conveyance-study",
    "reward": 0.353437,
-   "band": "programme credit only (up to 0.4)",
+   "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 90,
    "first_deliverable_step": 24,
@@ -144,7 +144,7 @@
   {
    "task": "data-hall-device-takeoff",
    "reward": 0.382609,
-   "band": "programme credit only (up to 0.4)",
+   "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 151,
    "first_deliverable_step": 117,

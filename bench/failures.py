@@ -18,7 +18,7 @@ from pathlib import Path
 
 from plumbwright.toolkit import gate
 
-BANDS = ("no file delivered", "file delivered, scored 0", "programme credit only (up to 0.4)", "partial (0.4 to 0.9)", "nearly full (over 0.9)")
+BANDS = ("no file delivered", "file delivered, scored 0", "scored above 0, up to 0.4", "partial (0.4 to 0.9)", "nearly full (over 0.9)")
 
 
 def band(reward: float, files: int) -> str:

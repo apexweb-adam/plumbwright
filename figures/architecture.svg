@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" font-family="Liberation Sans, Arial, Helvetica, sans-serif"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666666"/></marker></defs><rect width="1200" height="640" fill="#ffffff"/>
+<text x="40.0" y="46.0" font-size="23" fill="#191919" text-anchor="start" font-weight="700">One engineer, one mechanical hand-in, one checker who has not seen the work</text>
+<rect x="40.0" y="90.0" width="300.0" height="150.0" rx="8" fill="#ffffff" stroke="#b4b4b4" stroke-width="1.5"/>
+<rect x="40.0" y="90.0" width="7.0" height="150.0" rx="3" fill="#b4b4b4" stroke="none" stroke-width="1.5"/>
+<text x="62.0" y="120.0" font-size="17" fill="#191919" text-anchor="start" font-weight="700">Project documents</text>
+<text x="62.0" y="146.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">PDF, DOCX, XLSX, DXF, CSV, text</text>
+<text x="62.0" y="168.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Split into numbered clauses</text>
+<text x="62.0" y="190.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Superseded files are marked</text>
+<text x="62.0" y="212.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Nothing is sent to a model here</text>
+<rect x="430.0" y="90.0" width="340.0" height="150.0" rx="8" fill="#ffffff" stroke="#257de0" stroke-width="1.5"/>
+<rect x="430.0" y="90.0" width="7.0" height="150.0" rx="3" fill="#257de0" stroke="none" stroke-width="1.5"/>
+<text x="452.0" y="120.0" font-size="17" fill="#191919" text-anchor="start" font-weight="700">Engineer (sponsored model)</text>
+<text x="452.0" y="146.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">One conversation, shell and file tools</text>
+<text x="452.0" y="168.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Declares its output files early</text>
+<text x="452.0" y="190.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Reminded while a file is still missing</text>
+<text x="452.0" y="212.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Long conversations are shortened</text>
+<rect x="860.0" y="90.0" width="300.0" height="150.0" rx="8" fill="#ffffff" stroke="#b4b4b4" stroke-width="1.5"/>
+<rect x="860.0" y="90.0" width="7.0" height="150.0" rx="3" fill="#b4b4b4" stroke="none" stroke-width="1.5"/>
+<text x="882.0" y="120.0" font-size="17" fill="#191919" text-anchor="start" font-weight="700">Outputs folder</text>
+<text x="882.0" y="146.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">The deliverables the task asks for</text>
+<text x="882.0" y="168.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Requirements register</text>
+<text x="882.0" y="190.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Calculation sheets with units</text>
+<rect x="430.0" y="320.0" width="340.0" height="190.0" rx="8" fill="#ffffff" stroke="#00b894" stroke-width="1.5"/>
+<rect x="430.0" y="320.0" width="7.0" height="190.0" rx="3" fill="#00b894" stroke="none" stroke-width="1.5"/>
+<text x="452.0" y="350.0" font-size="17" fill="#191919" text-anchor="start" font-weight="700">Hand-in check (plain code)</text>
+<text x="452.0" y="376.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Files exist, open and are finished</text>
+<text x="452.0" y="398.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Each cited clause exists and is current</text>
+<text x="452.0" y="420.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Each number and unit is in that clause</text>
+<text x="452.0" y="442.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Calculations are redone with units</text>
+<text x="452.0" y="464.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Requirements that no row cites are listed</text>
+<rect x="860.0" y="320.0" width="300.0" height="190.0" rx="8" fill="#ffffff" stroke="#f47230" stroke-width="1.5"/>
+<rect x="860.0" y="320.0" width="7.0" height="190.0" rx="3" fill="#f47230" stroke="none" stroke-width="1.5"/>
+<text x="882.0" y="350.0" font-size="17" fill="#191919" text-anchor="start" font-weight="700">Checker (fresh context)</text>
+<text x="882.0" y="376.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Sees the task, documents and outputs</text>
+<text x="882.0" y="398.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Cannot open the engineer&#x27;s scripts</text>
+<text x="882.0" y="420.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Recomputes from the documents</text>
+<text x="882.0" y="442.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Reports only what it can show</text>
+<text x="882.0" y="464.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Runs once, on a fixed budget</text>
+<polyline points="340.0,165.0 426.0,165.0" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="770.0,165.0 856.0,165.0" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="640.0,240.0 640.0,316.0" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#a)"/>
+<text x="652.0" y="283.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">finish</text>
+<polyline points="520.0,320.0 520.0,244.0" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#a)"/>
+<text x="508.0" y="283.0" font-size="14" fill="#666666" text-anchor="end" font-weight="400">defects</text>
+<polyline points="190.0,240.0 190.0,415.0 426.0,415.0" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#a)"/>
+<text x="202.0" y="405.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">clause text</text>
+<polyline points="770.0,415.0 856.0,415.0" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#a)"/>
+<text x="813.0" y="403.0" font-size="14" fill="#666666" text-anchor="middle" font-weight="400">clean</text>
+<polyline points="1010.0,510.0 1010.0,570.0 400.0,570.0 400.0,215.0 426.0,215.0" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#a)"/>
+<text x="700.0" y="562.0" font-size="14" fill="#666666" text-anchor="middle" font-weight="400">findings go back to the engineer, who may reject one with a reason</text>
+<text x="40.0" y="618.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">A dollar budget and the task clock bound every loop. When either runs low the engineer is told to finish, and the files on disk are handed in.</text>
+</svg>

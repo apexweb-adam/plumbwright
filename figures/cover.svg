@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675" font-family="Liberation Sans, Arial, Helvetica, sans-serif"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666666"/></marker></defs><rect width="1200" height="675" fill="#ffffff"/>
+<rect x="0.0" y="0.0" width="1200.0" height="675.0" rx="0" fill="#10233b" stroke="none" stroke-width="1.5"/>
+<g font-family="Liberation Serif, Georgia, serif">
+<text x="80.0" y="150.0" font-size="72" fill="#ffffff" text-anchor="start" font-weight="700">plumbwright</text>
+<text x="80.0" y="205.0" font-size="32" fill="#cfe0f5" text-anchor="start" font-weight="400">Every number has to lead back to its clause</text>
+</g>
+<rect x="80.0" y="290.0" width="700.0" height="54.0" rx="6" fill="#1b3556" stroke="none" stroke-width="1.5"/>
+<text x="104.0" y="325.0" font-size="23" fill="#ffffff" text-anchor="start" font-weight="400">EDS-4 Rev 5</text>
+<text x="330.0" y="325.0" font-size="23" fill="#ffffff" text-anchor="start" font-weight="400">3.1</text>
+<text x="450.0" y="325.0" font-size="23" fill="#ffffff" text-anchor="start" font-weight="400">75 °C</text>
+<text x="756.0" y="325.0" font-size="21" fill="#8fd9c0" text-anchor="end" font-weight="400">traced</text>
+<rect x="80.0" y="356.0" width="700.0" height="54.0" rx="6" fill="#1b3556" stroke="none" stroke-width="1.5"/>
+<text x="104.0" y="391.0" font-size="23" fill="#ffffff" text-anchor="start" font-weight="400">EDS-4 Rev 5</text>
+<text x="330.0" y="391.0" font-size="23" fill="#ffffff" text-anchor="start" font-weight="400">3.2</text>
+<text x="450.0" y="391.0" font-size="23" fill="#ffffff" text-anchor="start" font-weight="400">125 %</text>
+<text x="756.0" y="391.0" font-size="21" fill="#8fd9c0" text-anchor="end" font-weight="400">traced</text>
+<rect x="80.0" y="422.0" width="700.0" height="54.0" rx="6" fill="#5a2f1c" stroke="none" stroke-width="1.5"/>
+<text x="104.0" y="457.0" font-size="23" fill="#ffffff" text-anchor="start" font-weight="400">EDS-4 Rev 5</text>
+<text x="330.0" y="457.0" font-size="23" fill="#ffffff" text-anchor="start" font-weight="400">3.3</text>
+<text x="450.0" y="457.0" font-size="23" fill="#ffffff" text-anchor="start" font-weight="400">not registered</text>
+<text x="756.0" y="457.0" font-size="21" fill="#ffb58c" text-anchor="end" font-weight="400">0.6 of the score</text>
+<rect x="80.0" y="488.0" width="700.0" height="54.0" rx="6" fill="#1b3556" stroke="none" stroke-width="1.5"/>
+<text x="104.0" y="523.0" font-size="23" fill="#ffffff" text-anchor="start" font-weight="400">RFI-112</text>
+<text x="330.0" y="523.0" font-size="23" fill="#ffffff" text-anchor="start" font-weight="400">2</text>
+<text x="450.0" y="523.0" font-size="23" fill="#ffffff" text-anchor="start" font-weight="400">2 %</text>
+<text x="756.0" y="523.0" font-size="21" fill="#8fd9c0" text-anchor="end" font-weight="400">traced</text>
+<text x="880.0" y="390.0" font-size="60" fill="#ffb58c" text-anchor="start" font-weight="700">0.385</text>
+<text x="880.0" y="425.0" font-size="21" fill="#cfe0f5" text-anchor="start" font-weight="400">one row missing</text>
+<text x="880.0" y="500.0" font-size="60" fill="#8fd9c0" text-anchor="start" font-weight="700">1.000</text>
+<text x="880.0" y="535.0" font-size="21" fill="#cfe0f5" text-anchor="start" font-weight="400">the same files, row added</text>
+<text x="80.0" y="622.0" font-size="18" fill="#9db6d3" text-anchor="start" font-weight="400">Recorded run on a self-made benchmark task, Gemini Helium</text>
+</svg>

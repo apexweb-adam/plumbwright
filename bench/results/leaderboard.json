@@ -1,0 +1,497 @@
+{
+ "source": "https://ple-bench.com/competition leaderboard, read 27 December 2026, sponsored models, hidden 56 tasks",
+ "points": [
+  {
+   "model": "Gemini 4 Neon",
+   "harness": "claude-code",
+   "score": 0.519,
+   "dollars_per_task": 10.71
+  },
+  {
+   "model": "Gemini 4 Neon",
+   "harness": "opencode",
+   "score": 0.476,
+   "dollars_per_task": 9.22
+  },
+  {
+   "model": "Gemini 4 Neon",
+   "harness": "agy",
+   "score": 0.507,
+   "dollars_per_task": 10.13
+  },
+  {
+   "model": "Gemini 4 Neon",
+   "harness": "pi",
+   "score": 0.484,
+   "dollars_per_task": 8.78
+  },
+  {
+   "model": "Gemini 4 Neon",
+   "harness": "hermes",
+   "score": 0.525,
+   "dollars_per_task": 18.13
+  },
+  {
+   "model": "Gemini 4 Neon",
+   "harness": "codex",
+   "score": 0.493,
+   "dollars_per_task": 19.89
+  },
+  {
+   "model": "Gemini 4 Neon",
+   "harness": "openhands",
+   "score": 0.45,
+   "dollars_per_task": 18.48
+  },
+  {
+   "model": "Claude Opus 5.5",
+   "harness": "claude-code",
+   "score": 0.483,
+   "dollars_per_task": 17.12
+  },
+  {
+   "model": "Claude Opus 5.5",
+   "harness": "opencode",
+   "score": 0.465,
+   "dollars_per_task": 12.87
+  },
+  {
+   "model": "Claude Opus 5.5",
+   "harness": "agy",
+   "score": 0.477,
+   "dollars_per_task": 42.32
+  },
+  {
+   "model": "Claude Opus 5.5",
+   "harness": "pi",
+   "score": 0.472,
+   "dollars_per_task": 13.35
+  },
+  {
+   "model": "Claude Opus 5.5",
+   "harness": "hermes",
+   "score": 0.466,
+   "dollars_per_task": 16.03
+  },
+  {
+   "model": "Claude Opus 5.5",
+   "harness": "codex",
+   "score": 0.464,
+   "dollars_per_task": 37.62
+  },
+  {
+   "model": "Claude Opus 5.5",
+   "harness": "openhands",
+   "score": 0.486,
+   "dollars_per_task": 14.87
+  },
+  {
+   "model": "Gemini Helium",
+   "harness": "claude-code",
+   "score": 0.48,
+   "dollars_per_task": 3.4
+  },
+  {
+   "model": "Gemini Helium",
+   "harness": "opencode",
+   "score": 0.484,
+   "dollars_per_task": 3.24
+  },
+  {
+   "model": "Gemini Helium",
+   "harness": "agy",
+   "score": 0.462,
+   "dollars_per_task": 3.45
+  },
+  {
+   "model": "Gemini Helium",
+   "harness": "pi",
+   "score": 0.444,
+   "dollars_per_task": 2.93
+  },
+  {
+   "model": "Gemini Helium",
+   "harness": "hermes",
+   "score": 0.467,
+   "dollars_per_task": 3.21
+  },
+  {
+   "model": "Gemini Helium",
+   "harness": "codex",
+   "score": 0.446,
+   "dollars_per_task": 8.0
+  },
+  {
+   "model": "Gemini Helium",
+   "harness": "openhands",
+   "score": 0.459,
+   "dollars_per_task": 4.13
+  },
+  {
+   "model": "Gemini 4 Carbon",
+   "harness": "claude-code",
+   "score": 0.443,
+   "dollars_per_task": 16.67
+  },
+  {
+   "model": "Gemini 4 Carbon",
+   "harness": "opencode",
+   "score": 0.412,
+   "dollars_per_task": 12.41
+  },
+  {
+   "model": "Gemini 4 Carbon",
+   "harness": "agy",
+   "score": 0.468,
+   "dollars_per_task": 7.16
+  },
+  {
+   "model": "Gemini 4 Carbon",
+   "harness": "pi",
+   "score": 0.37,
+   "dollars_per_task": 14.41
+  },
+  {
+   "model": "Gemini 4 Carbon",
+   "harness": "hermes",
+   "score": 0.451,
+   "dollars_per_task": 17.85
+  },
+  {
+   "model": "Gemini 4 Carbon",
+   "harness": "codex",
+   "score": 0.408,
+   "dollars_per_task": 14.03
+  },
+  {
+   "model": "Gemini 4 Carbon",
+   "harness": "openhands",
+   "score": 0.238,
+   "dollars_per_task": 20.77
+  },
+  {
+   "model": "Gemini 4 Hydrogen",
+   "harness": "claude-code",
+   "score": 0.43,
+   "dollars_per_task": 4.79
+  },
+  {
+   "model": "Gemini 4 Hydrogen",
+   "harness": "opencode",
+   "score": 0.406,
+   "dollars_per_task": 4.43
+  },
+  {
+   "model": "Gemini 4 Hydrogen",
+   "harness": "agy",
+   "score": 0.401,
+   "dollars_per_task": 5.4
+  },
+  {
+   "model": "Gemini 4 Hydrogen",
+   "harness": "pi",
+   "score": 0.388,
+   "dollars_per_task": 4.01
+  },
+  {
+   "model": "Gemini 4 Hydrogen",
+   "harness": "hermes",
+   "score": 0.437,
+   "dollars_per_task": 7.74
+  },
+  {
+   "model": "Gemini 4 Hydrogen",
+   "harness": "codex",
+   "score": 0.294,
+   "dollars_per_task": 21.31
+  },
+  {
+   "model": "Gemini 4 Hydrogen",
+   "harness": "openhands",
+   "score": 0.291,
+   "dollars_per_task": 18.3
+  },
+  {
+   "model": "Gemini 4 Argon",
+   "harness": "claude-code",
+   "score": 0.411,
+   "dollars_per_task": 8.51
+  },
+  {
+   "model": "Gemini 4 Argon",
+   "harness": "opencode",
+   "score": 0.373,
+   "dollars_per_task": 7.04
+  },
+  {
+   "model": "Gemini 4 Argon",
+   "harness": "agy",
+   "score": 0.406,
+   "dollars_per_task": 7.7
+  },
+  {
+   "model": "Gemini 4 Argon",
+   "harness": "pi",
+   "score": 0.366,
+   "dollars_per_task": 7.0
+  },
+  {
+   "model": "Gemini 4 Argon",
+   "harness": "hermes",
+   "score": 0.389,
+   "dollars_per_task": 7.92
+  },
+  {
+   "model": "Gemini 4 Argon",
+   "harness": "codex",
+   "score": 0.389,
+   "dollars_per_task": 7.13
+  },
+  {
+   "model": "Gemini 4 Argon",
+   "harness": "openhands",
+   "score": 0.29,
+   "dollars_per_task": 7.54
+  },
+  {
+   "model": "Gemini 3.8 Flash",
+   "harness": "claude-code",
+   "score": 0.272,
+   "dollars_per_task": 2.61
+  },
+  {
+   "model": "Gemini 3.8 Flash",
+   "harness": "opencode",
+   "score": 0.259,
+   "dollars_per_task": 2.45
+  },
+  {
+   "model": "Gemini 3.8 Flash",
+   "harness": "agy",
+   "score": 0.275,
+   "dollars_per_task": 2.6
+  },
+  {
+   "model": "Gemini 3.8 Flash",
+   "harness": "pi",
+   "score": 0.268,
+   "dollars_per_task": 2.68
+  },
+  {
+   "model": "Gemini 3.8 Flash",
+   "harness": "hermes",
+   "score": 0.174,
+   "dollars_per_task": 2.39
+  },
+  {
+   "model": "Gemini 3.8 Flash",
+   "harness": "codex",
+   "score": 0.278,
+   "dollars_per_task": 3.61
+  },
+  {
+   "model": "Gemini 3.8 Flash",
+   "harness": "openhands",
+   "score": 0.282,
+   "dollars_per_task": 3.21
+  },
+  {
+   "model": "GLM 5.2",
+   "harness": "claude-code",
+   "score": 0.218,
+   "dollars_per_task": 14.78
+  },
+  {
+   "model": "GLM 5.2",
+   "harness": "agy",
+   "score": 0.238,
+   "dollars_per_task": 12.71
+  },
+  {
+   "model": "GLM 5.2",
+   "harness": "pi",
+   "score": 0.25,
+   "dollars_per_task": 13.66
+  },
+  {
+   "model": "GLM 5.2",
+   "harness": "hermes",
+   "score": 0.24,
+   "dollars_per_task": 10.83
+  },
+  {
+   "model": "GLM 5.2",
+   "harness": "codex",
+   "score": 0.25,
+   "dollars_per_task": 12.57
+  },
+  {
+   "model": "GLM 5.2",
+   "harness": "openhands",
+   "score": 0.234,
+   "dollars_per_task": 15.5
+  },
+  {
+   "model": "Gemini 3.1 Pro",
+   "harness": "claude-code",
+   "score": 0.144,
+   "dollars_per_task": 3.65
+  },
+  {
+   "model": "Gemini 3.1 Pro",
+   "harness": "opencode",
+   "score": 0.141,
+   "dollars_per_task": 2.67
+  },
+  {
+   "model": "Gemini 3.1 Pro",
+   "harness": "agy",
+   "score": 0.138,
+   "dollars_per_task": 2.47
+  },
+  {
+   "model": "Gemini 3.1 Pro",
+   "harness": "pi",
+   "score": 0.141,
+   "dollars_per_task": 2.76
+  },
+  {
+   "model": "Gemini 3.1 Pro",
+   "harness": "hermes",
+   "score": 0.148,
+   "dollars_per_task": 2.09
+  },
+  {
+   "model": "Gemini 3.1 Pro",
+   "harness": "codex",
+   "score": 0.145,
+   "dollars_per_task": 2.8
+  },
+  {
+   "model": "Gemini 3.1 Pro",
+   "harness": "openhands",
+   "score": 0.147,
+   "dollars_per_task": 4.67
+  },
+  {
+   "model": "gpt-oss 120B",
+   "harness": "claude-code",
+   "score": 0.042,
+   "dollars_per_task": 0.11
+  },
+  {
+   "model": "gpt-oss 120B",
+   "harness": "opencode",
+   "score": 0.037,
+   "dollars_per_task": 0.16
+  },
+  {
+   "model": "gpt-oss 120B",
+   "harness": "pi",
+   "score": 0.04,
+   "dollars_per_task": 0.12
+  },
+  {
+   "model": "gpt-oss 120B",
+   "harness": "hermes",
+   "score": 0.037,
+   "dollars_per_task": 0.16
+  },
+  {
+   "model": "gpt-oss 120B",
+   "harness": "codex",
+   "score": 0.038,
+   "dollars_per_task": 0.18
+  },
+  {
+   "model": "gpt-oss 120B",
+   "harness": "openhands",
+   "score": 0.046,
+   "dollars_per_task": 0.14
+  },
+  {
+   "model": "Gemma 4 26B",
+   "harness": "claude-code",
+   "score": 0.038,
+   "dollars_per_task": 0.53
+  },
+  {
+   "model": "Gemma 4 26B",
+   "harness": "opencode",
+   "score": 0.027,
+   "dollars_per_task": 0.45
+  },
+  {
+   "model": "Gemma 4 26B",
+   "harness": "agy",
+   "score": 0.042,
+   "dollars_per_task": 0.21
+  },
+  {
+   "model": "Gemma 4 26B",
+   "harness": "pi",
+   "score": 0.038,
+   "dollars_per_task": 0.29
+  },
+  {
+   "model": "Gemma 4 26B",
+   "harness": "hermes",
+   "score": 0.018,
+   "dollars_per_task": 0.29
+  },
+  {
+   "model": "Gemma 4 26B",
+   "harness": "codex",
+   "score": 0.007,
+   "dollars_per_task": 0.2
+  },
+  {
+   "model": "Gemma 4 26B",
+   "harness": "openhands",
+   "score": 0.045,
+   "dollars_per_task": 0.61
+  },
+  {
+   "model": "Llama 4 Maverick",
+   "harness": "claude-code",
+   "score": 0.004,
+   "dollars_per_task": 0.063
+  },
+  {
+   "model": "Llama 4 Maverick",
+   "harness": "opencode",
+   "score": 0.0,
+   "dollars_per_task": 0.004
+  },
+  {
+   "model": "Llama 4 Maverick",
+   "harness": "agy",
+   "score": 0.001,
+   "dollars_per_task": 0.06
+  },
+  {
+   "model": "Llama 4 Maverick",
+   "harness": "pi",
+   "score": 0.007,
+   "dollars_per_task": 0.34
+  },
+  {
+   "model": "Llama 4 Maverick",
+   "harness": "hermes",
+   "score": 0.0,
+   "dollars_per_task": 0.046
+  },
+  {
+   "model": "Llama 4 Maverick",
+   "harness": "codex",
+   "score": 0.0,
+   "dollars_per_task": 0.097
+  },
+  {
+   "model": "Llama 4 Maverick",
+   "harness": "openhands",
+   "score": 0.007,
+   "dollars_per_task": 0.18
+  }
+ ]
+}

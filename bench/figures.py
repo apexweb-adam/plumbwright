@@ -170,35 +170,54 @@ def frontier() -> None:
 
 
 def benchmark() -> None:
-    """Each model twice: the bare loop and the full harness, joined by an arrow, with cost across and score up."""
-    found = summary.cells(summary.read())
-    names = [m for m, _ in found]
-    pairs = {m: (found[m, "bare"], found[m, "full"]) for m in dict.fromkeys(names) if {(m, "bare"), (m, "full")} <= found.keys()}
-    s = Svg(1200, 640)
-    s.text(40, 44, "What the checks buy, and what they cost", 22, weight=700)
-    s.text(40, 72, "Mean over five own tasks. Hollow: the same model and loop with every check off. Filled: full harness. These are not PLE scores.", 15, SOFT)
-    x0, x1, y0, y1 = 90, 1120, 560, 110
-    prices = [c["dollars"] for pair in pairs.values() for c in pair if c["dollars"] > 0]
-    low, high = math.log10(min(prices) * 0.7), math.log10(max(prices) * 1.6)
+    """Every run as one mark, so nobody has to trust a mean over a handful of runs."""
+    runs, cut = summary.read(), read("cut.json")["runs"]
+    order = ["gemini-4-neon", "gemini-helium", "gemini-3.8-flash", "gemma-4-26b-a4b-it"]
+    models = [m for m in order if any(r["model"] == m for r in runs)]
+    tasks = ["feeder-sizing", "fill-acceptance", "pump-selection", "retaining-walls", "floor-beams"]
+    x0, wide, high = 230, 118, 62
+    s = Svg(x0 + wide * 2 * len(models) + 30, 160 + high * len(tasks) + 76)
+    s.text(40, 44, "Every run on the five tasks of this repository", 22, weight=700)
+    s.text(40, 72, "Same model and loop, with every check off (bare) and on (full). These are not PLE scores.", 15, SOFT)
 
-    def at(c: dict) -> tuple[float, float]:
-        return x0 + (math.log10(c["dollars"]) - low) / (high - low) * (x1 - x0), y0 - c["score"] * (y0 - y1)
+    def cross(x: float, y: float) -> None:
+        for d in (1, -1):
+            s.line([(x - 5, y - 5 * d), (x + 5, y + 5 * d)], GREY, 2.5)
 
-    for v in (0, 0.2, 0.4, 0.6, 0.8, 1.0):
-        s.line([(x0, y0 - v * (y0 - y1)), (x1, y0 - v * (y0 - y1))])
-        s.text(x0 - 12, y0 - v * (y0 - y1) + 5, f"{v:.1f}", 13, SOFT, "end")
-    for v in (0.02, 0.05, 0.1, 0.2, 0.5, 1, 2):
-        if low < math.log10(v) < high:
-            s.text(x0 + (math.log10(v) - low) / (high - low) * (x1 - x0), y0 + 24, f"${v:g}", 13, SOFT, "middle")
-    s.text((x0 + x1) / 2, y0 + 50, "model cost per task, logarithmic", 13, SOFT, "middle")
-    s.text(40, 98, "score", 13, SOFT)
-    for (model, (bare, full)), color in zip(sorted((m, p) for m, p in pairs.items() if p[0]["dollars"] > 0), (BLUE, ORANGE, AQUA, INK)):
-        s.line([at(bare), at(full)], color, 2)
-        x, y = at(bare)
-        s.add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7" fill="#ffffff" stroke="{color}" stroke-width="2.5"/>')
-        x, y = at(full)
-        s.dot(x, y, color, 8)
-        s.text(x + 14, y + 5, model, 14, weight=700)
+    for i, model in enumerate(models):
+        left = x0 + wide * 2 * i
+        s.text(left + wide, 116, model, 15, anchor="middle", weight=700)
+        for j, config in enumerate(("bare", "full")):
+            s.text(left + wide * (j + 0.5), 142, config, 14, SOFT, "middle")
+        if i:
+            s.line([(left, 100), (left, 160 + high * len(tasks))])
+    for k, task in enumerate(tasks):
+        y = 160 + high * k
+        s.line([(40, y), (x0 + wide * 2 * len(models), y)])
+        s.text(40, y + high / 2 + 5, task, 15)
+        for i, model in enumerate(models):
+            for j, config in enumerate(("bare", "full")):
+                here = [r for r in runs if (r["model"], r["config"], r["task"]) == (model, config, task)]
+                marks = ["miss" if any("(hard)" in m for m in r["missed"]) else "hit" for r in here]
+                marks += ["cut"] * sum((r["model"], r["config"], r["task"]) == (model, config, task) for r in cut)
+                for n, mark in enumerate(marks):
+                    x, cy = x0 + wide * (2 * i + j + 0.5) + 24 * (n - (len(marks) - 1) / 2), y + high / 2
+                    if mark == "cut":
+                        cross(x, cy)
+                    else:
+                        s.dot(x, cy, BLUE if mark == "hit" else ORANGE, 8)
+                    if mark == "miss":
+                        s.dot(x, cy, "#ffffff", 4)
+    y = 160 + high * len(tasks)
+    s.line([(40, y), (x0 + wide * 2 * len(models), y)])
+    y += 38
+    s.dot(52, y, BLUE, 8)
+    s.text(68, y + 5, "every hard requirement met", 14)
+    s.dot(292, y, ORANGE, 8)
+    s.dot(292, y, "#ffffff", 4)
+    s.text(308, y + 5, "a hard requirement missed", 14)
+    cross(532, y)
+    s.text(548, y + 5, "cut off by the benchmark's own time limit, not scored", 14)
     s.save("benchmark")
 
 

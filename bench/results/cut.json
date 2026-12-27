@@ -1,0 +1,65 @@
+{
+ "what": "Runs that the wrapper which supplies the API key killed after ten minutes per call. They were not graded. Spending is in ledger.jsonl under the same run id.",
+ "runs": [
+  {
+   "model": "gemini-3.8-flash",
+   "config": "bare",
+   "task": "pump-selection",
+   "run": "pump-selection-splp0txf"
+  },
+  {
+   "model": "gemini-3.8-flash",
+   "config": "bare",
+   "task": "feeder-sizing",
+   "run": "feeder-sizing-204owes8"
+  },
+  {
+   "model": "gemini-3.8-flash",
+   "config": "bare",
+   "task": "floor-beams",
+   "run": "floor-beams-2_nw0koz"
+  },
+  {
+   "model": "gemini-3.8-flash",
+   "config": "bare",
+   "task": "fill-acceptance",
+   "run": "fill-acceptance-5lb20bt9"
+  },
+  {
+   "model": "gemini-3.8-flash",
+   "config": "bare",
+   "task": "retaining-walls",
+   "run": "retaining-walls-izu6zt1q"
+  },
+  {
+   "model": "gemini-3.8-flash",
+   "config": "full",
+   "task": "floor-beams",
+   "run": "floor-beams-byy642rk"
+  },
+  {
+   "model": "gemini-3.8-flash",
+   "config": "full",
+   "task": "fill-acceptance",
+   "run": "fill-acceptance-qe7plzgq"
+  },
+  {
+   "model": "gemini-3.8-flash",
+   "config": "full",
+   "task": "feeder-sizing",
+   "run": "feeder-sizing-ammuk0rr"
+  },
+  {
+   "model": "gemini-3.8-flash",
+   "config": "full",
+   "task": "retaining-walls",
+   "run": "retaining-walls-d8e6l10q"
+  },
+  {
+   "model": "gemini-3.8-flash",
+   "config": "full",
+   "task": "pump-selection",
+   "run": "pump-selection-dnh54zgf"
+  }
+ ]
+}

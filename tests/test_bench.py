@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from bench import heldout, published, run, tasks
+from bench import heldout, published, run, summary, tasks
 
 SANDBOX = Path(__file__).parent.parent / "bench/sandbox.py"
 
@@ -243,3 +243,11 @@ def test_only_files_that_were_there_first_count_as_project_documents(tmp_path):
     text = "1.1 Pressure is 30 psi.\n" * 20
     steps = [step("ls -R", "specs/DC-1.md\nplan.csv"), step("cat specs/DC-1.md", text), step("cat plan.csv", text), step("cat /tmp/notes.txt", text)]
     assert [d.path for d in published.documents({"steps": steps}, {"plan"})] == ["specs/DC-1.md"]
+
+
+def test_two_configurations_are_compared_on_the_tasks_both_finished():
+    def run(task, config, score):
+        return {"model": "m", "config": config, "task": task, "score": score, "dollars": 1.0, "minutes": 1.0, "missed": []}
+    tasks, bare, full = summary.pairs([run("a", "bare", 1), run("a", "full", 1), run("b", "bare", 0)])["m"]
+    assert (tasks, bare["score"], bare["runs"], full["score"]) == (1, 1, 1, 1)
+    assert summary.pairs([run("a", "bare", 1), run("b", "full", 1)]) == {}

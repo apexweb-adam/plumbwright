@@ -1,0 +1,132 @@
+{
+ "what": "24 of the 208 rows that the final checker flags in Google's published registers, drawn at random (seed 2027) and read by hand against the clause text",
+ "labelled_by": "Claude Opus 5.6, the model that wrote the checker",
+ "code": "7cb97cd",
+ "counts": {
+  "right": 18,
+  "undecidable": 6,
+  "wrong": 0
+ },
+ "rows": [
+  {
+   "register": "cooling",
+   "row": 43,
+   "label": "right"
+  },
+  {
+   "register": "heat",
+   "row": 28,
+   "label": "undecidable: the public log holds only part of the document"
+  },
+  {
+   "register": "cooling",
+   "row": 32,
+   "label": "right"
+  },
+  {
+   "register": "cooling",
+   "row": 12,
+   "label": "right"
+  },
+  {
+   "register": "lv-cable",
+   "row": 157,
+   "label": "undecidable: the public log holds only part of the document"
+  },
+  {
+   "register": "frame",
+   "row": 64,
+   "label": "right"
+  },
+  {
+   "register": "heat",
+   "row": 6,
+   "label": "right"
+  },
+  {
+   "register": "lv-cable",
+   "row": 60,
+   "label": "right"
+  },
+  {
+   "register": "eor",
+   "row": 8,
+   "label": "undecidable: the public log holds only part of the document"
+  },
+  {
+   "register": "heat",
+   "row": 5,
+   "label": "right"
+  },
+  {
+   "register": "seismic",
+   "row": 55,
+   "label": "right"
+  },
+  {
+   "register": "frame",
+   "row": 74,
+   "label": "right"
+  },
+  {
+   "register": "lv-cable",
+   "row": 22,
+   "label": "undecidable: the public log holds only part of the document"
+  },
+  {
+   "register": "eor",
+   "row": 6,
+   "label": "undecidable: the public log holds only part of the document"
+  },
+  {
+   "register": "frame",
+   "row": 36,
+   "label": "right"
+  },
+  {
+   "register": "frame",
+   "row": 39,
+   "label": "right"
+  },
+  {
+   "register": "lv-cable",
+   "row": 186,
+   "label": "right"
+  },
+  {
+   "register": "lv-cable",
+   "row": 26,
+   "label": "right"
+  },
+  {
+   "register": "cooling",
+   "row": 31,
+   "label": "right"
+  },
+  {
+   "register": "lv-cable",
+   "row": 70,
+   "label": "right"
+  },
+  {
+   "register": "lv-cable",
+   "row": 159,
+   "label": "undecidable: the public log holds only part of the document"
+  },
+  {
+   "register": "frame",
+   "row": 72,
+   "label": "right"
+  },
+  {
+   "register": "frame",
+   "row": 51,
+   "label": "right"
+  },
+  {
+   "register": "cooling",
+   "row": 29,
+   "label": "right"
+  }
+ ]
+}

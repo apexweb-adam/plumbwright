@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 968 546" width="968" height="546" font-family="Liberation Sans, Arial, Helvetica, sans-serif"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666666"/></marker></defs><rect width="968" height="546" fill="#ffffff"/>
+<text x="40.0" y="44.0" font-size="22" fill="#191919" text-anchor="start" font-weight="700">Every run on the five tasks of this repository</text>
+<text x="40.0" y="72.0" font-size="15" fill="#666666" text-anchor="start" font-weight="400">Same model and loop, with every check off (bare) and on (full). These are not PLE scores.</text>
+<text x="348.0" y="116.0" font-size="15" fill="#191919" text-anchor="middle" font-weight="700">gemini-4-neon</text>
+<text x="289.0" y="142.0" font-size="14" fill="#666666" text-anchor="middle" font-weight="400">bare</text>
+<text x="407.0" y="142.0" font-size="14" fill="#666666" text-anchor="middle" font-weight="400">full</text>
+<text x="584.0" y="116.0" font-size="15" fill="#191919" text-anchor="middle" font-weight="700">gemini-helium</text>
+<text x="525.0" y="142.0" font-size="14" fill="#666666" text-anchor="middle" font-weight="400">bare</text>
+<text x="643.0" y="142.0" font-size="14" fill="#666666" text-anchor="middle" font-weight="400">full</text>
+<polyline points="466.0,100.0 466.0,470.0" fill="none" stroke="#e4e4e4" stroke-width="1"/>
+<text x="820.0" y="116.0" font-size="15" fill="#191919" text-anchor="middle" font-weight="700">gemini-3.8-flash</text>
+<text x="761.0" y="142.0" font-size="14" fill="#666666" text-anchor="middle" font-weight="400">bare</text>
+<text x="879.0" y="142.0" font-size="14" fill="#666666" text-anchor="middle" font-weight="400">full</text>
+<polyline points="702.0,100.0 702.0,470.0" fill="none" stroke="#e4e4e4" stroke-width="1"/>
+<polyline points="40.0,160.0 938.0,160.0" fill="none" stroke="#e4e4e4" stroke-width="1"/>
+<text x="40.0" y="196.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">feeder-sizing</text>
+<circle cx="277.0" cy="191.0" r="8" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="277.0" cy="191.0" r="4" fill="#ffffff" stroke="#ffffff" stroke-width="2"/>
+<circle cx="301.0" cy="191.0" r="8" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="301.0" cy="191.0" r="4" fill="#ffffff" stroke="#ffffff" stroke-width="2"/>
+<circle cx="407.0" cy="191.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="501.0" cy="191.0" r="8" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="501.0" cy="191.0" r="4" fill="#ffffff" stroke="#ffffff" stroke-width="2"/>
+<circle cx="525.0" cy="191.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="549.0" cy="191.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="619.0" cy="191.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="643.0" cy="191.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="667.0" cy="191.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline points="756.0,186.0 766.0,196.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="756.0,196.0 766.0,186.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<circle cx="867.0" cy="191.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline points="886.0,186.0 896.0,196.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="886.0,196.0 896.0,186.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="40.0,222.0 938.0,222.0" fill="none" stroke="#e4e4e4" stroke-width="1"/>
+<text x="40.0" y="258.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">fill-acceptance</text>
+<circle cx="277.0" cy="253.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="301.0" cy="253.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="407.0" cy="253.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="501.0" cy="253.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="525.0" cy="253.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="549.0" cy="253.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="619.0" cy="253.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="643.0" cy="253.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="667.0" cy="253.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="749.0" cy="253.0" r="8" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="749.0" cy="253.0" r="4" fill="#ffffff" stroke="#ffffff" stroke-width="2"/>
+<polyline points="768.0,248.0 778.0,258.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="768.0,258.0 778.0,248.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<circle cx="867.0" cy="253.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline points="886.0,248.0 896.0,258.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="886.0,258.0 896.0,248.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="40.0,284.0 938.0,284.0" fill="none" stroke="#e4e4e4" stroke-width="1"/>
+<text x="40.0" y="320.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">pump-selection</text>
+<circle cx="277.0" cy="315.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="301.0" cy="315.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="407.0" cy="315.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="501.0" cy="315.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="525.0" cy="315.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="549.0" cy="315.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="619.0" cy="315.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="643.0" cy="315.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="667.0" cy="315.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline points="756.0,310.0 766.0,320.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="756.0,320.0 766.0,310.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<circle cx="867.0" cy="315.0" r="8" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="867.0" cy="315.0" r="4" fill="#ffffff" stroke="#ffffff" stroke-width="2"/>
+<polyline points="886.0,310.0 896.0,320.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="886.0,320.0 896.0,310.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="40.0,346.0 938.0,346.0" fill="none" stroke="#e4e4e4" stroke-width="1"/>
+<text x="40.0" y="382.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">retaining-walls</text>
+<circle cx="277.0" cy="377.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="301.0" cy="377.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="407.0" cy="377.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="501.0" cy="377.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="525.0" cy="377.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="549.0" cy="377.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="619.0" cy="377.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="643.0" cy="377.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="667.0" cy="377.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="749.0" cy="377.0" r="8" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="749.0" cy="377.0" r="4" fill="#ffffff" stroke="#ffffff" stroke-width="2"/>
+<polyline points="768.0,372.0 778.0,382.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="768.0,382.0 778.0,372.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<circle cx="867.0" cy="377.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline points="886.0,372.0 896.0,382.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="886.0,382.0 896.0,372.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="40.0,408.0 938.0,408.0" fill="none" stroke="#e4e4e4" stroke-width="1"/>
+<text x="40.0" y="444.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">floor-beams</text>
+<circle cx="277.0" cy="439.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="301.0" cy="439.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="501.0" cy="439.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="525.0" cy="439.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="549.0" cy="439.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="619.0" cy="439.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="643.0" cy="439.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="667.0" cy="439.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline points="756.0,434.0 766.0,444.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="756.0,444.0 766.0,434.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="874.0,434.0 884.0,444.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="874.0,444.0 884.0,434.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="40.0,470.0 938.0,470.0" fill="none" stroke="#e4e4e4" stroke-width="1"/>
+<circle cx="52.0" cy="508.0" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="68.0" y="513.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">every hard requirement met</text>
+<circle cx="292.0" cy="508.0" r="8" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="292.0" cy="508.0" r="4" fill="#ffffff" stroke="#ffffff" stroke-width="2"/>
+<text x="308.0" y="513.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">a hard requirement missed</text>
+<polyline points="527.0,503.0 537.0,513.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<polyline points="527.0,513.0 537.0,503.0" fill="none" stroke="#b4b4b4" stroke-width="2.5"/>
+<text x="548.0" y="513.0" font-size="14" fill="#191919" text-anchor="start" font-weight="400">cut off by the benchmark&#x27;s own time limit, not scored</text>
+</svg>

@@ -30,8 +30,24 @@ def cells(runs: list[dict]) -> dict[tuple[str, str], dict]:
             for key, tasks in groups.items()}
 
 
+def pairs(runs: list[dict]) -> dict[str, tuple[int, dict, dict]]:
+    """Per model: the number of tasks that both configurations finished, and both results over exactly those tasks."""
+    found = {}
+    for model in sorted({r["model"] for r in runs}):
+        done = {c: {r["task"] for r in runs if (r["model"], r["config"]) == (model, c)} for c in ("bare", "full")}
+        if shared := done["bare"] & done["full"]:
+            some = cells([r for r in runs if r["model"] == model and r["task"] in shared])
+            found[model] = (len(shared), some[model, "bare"], some[model, "full"])
+    return found
+
+
 def main(path: Path) -> None:
     runs = read(path)
+    print("| Model | Tasks finished by both | Score without checks | Score with checks | Cost without | Cost with |\n|---|---|---|---|---|---|")
+    for model, (tasks, bare, full) in pairs(runs).items():
+        print(f"| {model} | {tasks} | {bare['score']:.3f} ({bare['hard']} of {bare['runs']} runs meet every hard requirement) "
+              f"| {full['score']:.3f} ({full['hard']} of {full['runs']}) | ${bare['dollars']:.3f} | ${full['dollars']:.3f} |")
+    print()
     print("| Model | Harness | Runs | Mean score | Runs with every hard requirement | Cost per task | Minutes per task |\n|---|---|---|---|---|---|---|")
     for (model, config), c in sorted(cells(runs).items()):
         print(f"| {model} | {config} | {c['runs']} over {c['tasks']} tasks | {c['score']:.3f} | {c['hard']} of {c['runs']} "

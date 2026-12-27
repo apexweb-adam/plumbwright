@@ -67,8 +67,8 @@ def architecture() -> None:
     box(40, 90, 300, 150, "Project documents", ["PDF, DOCX, XLSX, DXF, CSV, text", "Split into numbered clauses", "Superseded files are marked", "Nothing is sent to a model here"], GREY)
     box(430, 90, 340, 150, "Engineer (sponsored model)", ["One conversation, shell and file tools", "Declares its output files early", "Reminded while no output exists yet", "Long conversations are shortened"], BLUE)
     box(860, 90, 300, 150, "Outputs folder", ["The deliverables the task asks for", "Requirements register", "Calculation sheets with units"], GREY)
-    box(430, 320, 340, 190, "Hand-in check (plain code)", ["Files exist, open, no error cells", "In the register the engineer names:", "each clause exists and is current,", "its numbers are there, gaps are listed", "Named calculations are redone with units"], AQUA)
-    box(860, 320, 300, 190, "Checker (fresh context)", ["Sees the task, documents and outputs", "May not run the engineer's scripts", "Recomputes from the documents", "Reports only what it can show", "Runs once, on a fixed budget"], ORANGE)
+    box(430, 320, 340, 190, "Hand-in check (plain code)", ["Files exist, open, no error cells", "In the register the engineer names:", "sources are current, clauses exist,", "its numbers are there, gaps are listed", "Named calculations are redone with units"], AQUA)
+    box(860, 320, 300, 190, "Checker (fresh context)", ["Sees the task, documents and outputs", "May not run the engineer's scripts", "Recomputes from the documents", "Reports only what it can show", "At most one pass, if budget remains"], ORANGE)
     s.line([(340, 165), (426, 165)], SOFT, 2, True)
     s.line([(770, 165), (856, 165)], SOFT, 2, True)
     s.line([(640, 240), (640, 316)], SOFT, 2, True)
@@ -179,7 +179,7 @@ def benchmark() -> None:
     x0, wide, high = 230, 118, 62
     s = Svg(x0 + wide * 2 * len(models) + 30, 160 + high * len(tasks) + 76)
     s.text(40, 44, "Every run on the five tasks of this repository", 22, weight=700)
-    s.text(40, 72, "Same model and loop, with every check off (bare) and on (full). These are not PLE scores.", 15, SOFT)
+    s.text(40, 72, "Same model and loop, with the four harness checks off (bare) and on (full). These are not PLE scores.", 15, SOFT)
 
     def cross(x: float, y: float) -> None:
         for d in (1, -1):

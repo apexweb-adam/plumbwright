@@ -136,6 +136,16 @@ def damage(kind: str, cells: dict[str, str], library: register.Library, chance: 
     return {**cells, "document": chance.choice(old).path} if old else None
 
 
+def compared_with(cells: dict[str, str], library: register.Library) -> str:
+    """What a row is compared with, by the rule of `register.check_row`: tables and unnumbered letters are one source as a whole."""
+    document, labels = library.resolve(cells["document"]), register.clause_labels(cells["clause"])
+    if document.path.lower().endswith((".csv", ".xlsx", ".xlsm", ".dxf")):
+        return "whole document"
+    if not document.sections and not all(register.find_sections(document, label) for label in labels):
+        return "whole document"
+    return "clause" if labels else "no clause read"
+
+
 KINDS = ("wrong number", "wrong clause", "clause that does not exist", "wrong unit", "superseded document")
 
 
@@ -154,13 +164,17 @@ def main(root: Path) -> dict:
         reachable = report.rows - codes["unknown-document"]
         audits.append({"task": name, "reward": rewards[name], "rows": report.rows, "rows_with_document_text": reachable, "traced": report.traced,
                        "codes": dict(codes), "uncited": len(report.uncited)})
+        ways = audits[-1]["traced_by"] = Counter()
         head = next(i for i, row in enumerate(table[:12]) if {"document", "clause"} <= register.columns(row).keys())
         index = register.columns(table[head])
         blocked = {f.row for f in report.findings if f.blocking}
         for number, row in enumerate(table[head + 1:], start=head + 2):
             cells = {k: row[i] if i < len(row) else "" for k, i in index.items()}
             source = library.resolve(cells["document"])
-            if number in blocked or not any(c.strip() for c in row) or source is None or len(source.sections) < 3:
+            if number in blocked or not any(c.strip() for c in row) or source is None:
+                continue
+            ways[compared_with(cells, library)] += 1
+            if len(source.sections) < 3:
                 continue
             for kind in KINDS:
                 if wrong := damage(kind, cells, library, chance):

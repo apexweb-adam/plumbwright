@@ -43,6 +43,8 @@ The [benchmark paper](https://arxiv.org/abs/2610.30537) points the same way. On 
 - Is each number in that clause, and with that unit where the clause makes the unit clear?
 - Which clauses state a requirement that no row cites?
 
+Tables, drawings and letters without numbered clauses are compared as a whole, so a wrong clause label on those is not caught.
+
 The last question matters most, because nothing else in the loop looks for an absence. It is skipped for documents with more than 40 requirements, such as a building code, where the list would be noise. No model takes part, so the answers are the same each time. The same tool recomputes calculation sheets with units: adding feet to metres converts, adding feet to pounds is an error.
 
 **A hand-in that can say no.** When the engineer finishes, the files are checked, along with any register and calculation sheet it names. A missing or broken file sends the work back, up to four times. Softer findings send it back at most once, because a text matcher can be wrong and a model that obeys a false alarm damages good work.
@@ -55,6 +57,8 @@ Eight tasks in Google's run delivered a register. I rebuilt their documents from
 
 **On planted errors.** I damaged correct rows one defect at a time.
 
+The rows come from documents with numbered clauses.
+
 | Planted defect | Caught |
 |---|---|
 | Wrong number | 138 of 138 |
@@ -65,13 +69,13 @@ Eight tasks in Google's run delivered a register. I rebuilt their documents from
 
 A wrong clause escapes when it happens to contain the same number.
 
-**On real rows.** For 813 rows the logs show text of the cited document. The check flagged 208 of them. I drew 24 at random and read the clauses: 18 flags were right, none was wrong, and six could not be decided because the log shows only part of the document. The usual fault is a computed result cited as if the clause stated it. The labels came from the AI model that helped write the checker, so they are a sanity check, not an independent measurement.
+**On real rows.** For 813 rows the logs show text of the cited document. 605 passed: 428 against a specific clause, 167 against a whole table or letter, and 10 whose clause reference could not be read. The check flagged the other 208. I drew 24 at random and read the clauses: 18 flags were right, none was wrong, and six could not be decided because the log shows only part of the document. The usual fault is a computed result cited as if the clause stated it. The labels came from the AI model that helped write the checker, so they are a sanity check, not an independent measurement.
 
-**The uncomfortable part.** Traceable registers did not score better. The two cleanest, with 95% and 98% of those rows traced, belong to tasks that scored 0.286 and 0.316. Citing well is not designing well. The check removes one way to lose points and says nothing about whether the beam holds.
+**The uncomfortable part.** Traceable registers did not score better. The two cleanest, with 95% and 98% of such rows passing, belong to tasks that scored 0.286 and 0.316. Citing well is not designing well. The check can flag one way to lose points and says nothing about whether the beam holds.
 
 ## Same harness, three models
 
-Five tasks, graded by code that computes the right answer. *Bare* is the same loop with every check off. Each row covers the tasks that both configurations finished.
+Five tasks, graded by code that computes the right answer. *Bare* is the same loop with the four harness checks off; the engineer is still told to check its own work. Each row covers the tasks that both configurations finished.
 
 | Model | Tasks | Bare score | Full score | Bare cost | Full cost |
 |---|---|---|---|---|---|
@@ -109,7 +113,7 @@ A spending limit and the task clock bound every loop. When either runs low, the 
 
 ## What surprised me
 
-**The gate hardly fired.** I expected the hand-in check to do the work. It returned 5 of 23 hand-ins and never for a blocking defect. The registers were complete when they arrived. The engineer has the same tool while it works, and its instructions say what a missing row costs. My guess is that this matters more than a gate at the end, but I did not test the parts separately.
+**The gate hardly fired.** I expected the hand-in check to do the work. It returned 5 of 23 hand-ins, always for softer findings. The cable task is where the bare loop failed most. In four of its five full runs nothing was sent back at all, so the register was complete at the first hand-in. The engineer has the same tool while it works, and its instructions say what a missing row costs. My guess is that this matters more than a gate at the end, but I did not test the parts separately.
 
 **Strict matching breaks on real documents.** My first version flagged correct rows because real registers write "cl.1.1" or "1926.451(f)(6)", or name a file by half its title. Independent reviewers found defects in four consecutive rounds before the fifth passed. Each fix has a test for the planted error and one for correct work.
 

@@ -13,7 +13,7 @@ Sources: the winner announcements for [Gemma 4 Good](https://blog.google/innovat
 | What was praised | Where | What plumbwright does |
 |---|---|---|
 | Fixed templates produce the critical specifications, the model does not. The post calls this "disciplined, non-hallucinatory design" | Project Rosie, Gemma 4 Good | Units, citations and file checks are ordinary code. No model decides whether a number is in a clause |
-| "Auditable reasoning trails for accountability" | Acuífero·Vigía, Gemma 4 Good | Each register row leads to a file, a clause and the printed number |
+| "Auditable reasoning trails for accountability" | Acuífero·Vigía, Gemma 4 Good | Each register row is compared with a file, its clause where clauses are numbered, and the printed number |
 | A before and after number: word error rate 19.0% against 32.7% | Gem-Care, Gemma 4 Good | The bare loop and the full harness run on the same tasks, and every run is listed |
 | A loop that repairs its own errors | PreVillage, Gemma 4 Good | The hand-in returns the defects, the engineer fixes them, the hand-in is tried again |
 | Use of the scarce resource is planned: a model is unloaded to free memory, thinking is switched off to save time | KawanIsyarat, Gemma 4 Good | Reasoning effort, compaction and the checker are switches with a measured price |

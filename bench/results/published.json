@@ -12,7 +12,12 @@
     "unknown-document": 33,
     "too-many-numbers": 1
    },
-   "uncited": 11
+   "uncited": 11,
+   "traced_by": {
+    "clause": 23,
+    "whole document": 24,
+    "no clause read": 4
+   }
   },
   {
    "task": "eor-review-corrections",
@@ -26,7 +31,12 @@
     "unknown-document": 32,
     "number-not-in-document": 4
    },
-   "uncited": 3
+   "uncited": 3,
+   "traced_by": {
+    "clause": 17,
+    "whole document": 26,
+    "no clause read": 1
+   }
   },
   {
    "task": "frame-extension-method",
@@ -39,7 +49,10 @@
     "number-not-in-document": 25,
     "unknown-document": 55
    },
-   "uncited": 0
+   "uncited": 0,
+   "traced_by": {
+    "clause": 103
+   }
   },
   {
    "task": "heat-rejection-life-cycle-cost",
@@ -55,7 +68,12 @@
     "unknown-clause": 15,
     "unknown-document": 79
    },
-   "uncited": 28
+   "uncited": 28,
+   "traced_by": {
+    "clause": 16,
+    "whole document": 13,
+    "no clause read": 1
+   }
   },
   {
    "task": "lv-cable-sizing",
@@ -70,7 +88,12 @@
     "number-in-other-clause": 4,
     "superseded": 1
    },
-   "uncited": 3
+   "uncited": 3,
+   "traced_by": {
+    "clause": 100,
+    "whole document": 63,
+    "no clause read": 2
+   }
   },
   {
    "task": "roof-deck-design",
@@ -84,7 +107,11 @@
     "too-many-clauses": 1,
     "number-not-in-document": 3
    },
-   "uncited": 4
+   "uncited": 4,
+   "traced_by": {
+    "clause": 66,
+    "whole document": 14
+   }
   },
   {
    "task": "seismic-diaphragm-shear",
@@ -100,7 +127,12 @@
     "too-many-clauses": 2,
     "too-many-numbers": 2
    },
-   "uncited": 15
+   "uncited": 15,
+   "traced_by": {
+    "clause": 25,
+    "whole document": 8,
+    "no clause read": 1
+   }
   },
   {
    "task": "wind-diaphragm-shear",
@@ -113,7 +145,12 @@
     "unknown-clause": 2,
     "unknown-document": 16
    },
-   "uncited": 7
+   "uncited": 7,
+   "traced_by": {
+    "clause": 78,
+    "no clause read": 1,
+    "whole document": 19
+   }
   }
  ],
  "seeded": {

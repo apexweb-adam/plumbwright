@@ -25,7 +25,7 @@
 <text x="452.0" y="350.0" font-size="17" fill="#191919" text-anchor="start" font-weight="700">Hand-in check (plain code)</text>
 <text x="452.0" y="376.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Files exist, open, no error cells</text>
 <text x="452.0" y="398.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">In the register the engineer names:</text>
-<text x="452.0" y="420.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">each clause exists and is current,</text>
+<text x="452.0" y="420.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">sources are current, clauses exist,</text>
 <text x="452.0" y="442.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">its numbers are there, gaps are listed</text>
 <text x="452.0" y="464.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Named calculations are redone with units</text>
 <rect x="860.0" y="320.0" width="300.0" height="190.0" rx="8" fill="#ffffff" stroke="#f47230" stroke-width="1.5"/>
@@ -35,7 +35,7 @@
 <text x="882.0" y="398.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">May not run the engineer&#x27;s scripts</text>
 <text x="882.0" y="420.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Recomputes from the documents</text>
 <text x="882.0" y="442.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Reports only what it can show</text>
-<text x="882.0" y="464.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">Runs once, on a fixed budget</text>
+<text x="882.0" y="464.0" font-size="14" fill="#666666" text-anchor="start" font-weight="400">At most one pass, if budget remains</text>
 <polyline points="340.0,165.0 426.0,165.0" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#a)"/>
 <polyline points="770.0,165.0 856.0,165.0" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#a)"/>
 <polyline points="640.0,240.0 640.0,316.0" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#a)"/>

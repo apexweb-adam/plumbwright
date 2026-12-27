@@ -1,6 +1,6 @@
 # plumbwright
 
-An agent harness for [Physical-Engineering's Last Exam](https://ple-bench.com/competition). A sponsored model does the engineering. Ordinary code then checks that each row of its requirements register leads back to a current clause of the project documents, and lists the requirements it seems to have left out.
+An agent harness for [Physical-Engineering's Last Exam](https://ple-bench.com/competition). A sponsored model does the engineering. Ordinary code then compares each row of its requirements register with the current project documents, by clause where the document has numbered clauses, and lists the requirements it seems to have left out.
 
 ![A register with one missing row](figures/cover.png)
 
@@ -24,7 +24,7 @@ Python 3.11 or newer, nothing to install, no key, no network. The demo takes fil
 | Units, documents, citations, file checks | `plumbwright/toolkit/` |
 | Prompts | `plumbwright/prompts.py` |
 
-The toolkit is also a command line that the model uses inside the task container. It is one file and needs only Python, plus any common PDF reader for PDF files:
+The toolkit is also a command line that the model uses inside the task container. It is one file and needs only Python, plus PyMuPDF, `pdftotext` or `pdfplumber` for PDF files:
 
 ```
 python3 -m plumbwright.toolkit index  --docs PROJECT          # documents, and which are superseded

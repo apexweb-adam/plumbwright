@@ -13,6 +13,7 @@ import csv
 import io
 import json
 import math
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -29,7 +30,12 @@ class Task(NamedTuple):
     instruction: str
     files: dict[str, str]
     outputs: tuple[str, ...]
-    grade: Callable[[Path], list[Criterion]]
+    check: Callable[[Path], list[Criterion]]
+    columns: dict[str, str]  # The columns each output table must have.
+
+    def grade(self, root: Path) -> list[Criterion]:
+        """The criteria of the task, and that every promised file is there with its columns."""
+        return self.check(root) + grade_files(root, self.outputs, self.columns)
 
 
 def score(criteria: list[Criterion]) -> float:
@@ -60,11 +66,35 @@ def read_json(path: Path) -> dict:
         return {}
 
 
-def grade_register(path: Path, required: list[tuple[str, str, str]], documents: dict[str, dict[str, str]],
-                   spell: Callable[[str], str] = str) -> list[Criterion]:
+def grade_files(root: Path, outputs: tuple[str, ...], columns: dict[str, str]) -> list[Criterion]:
+    def words(name: str) -> int:
+        try:
+            return len((root / name).read_text(encoding="utf-8-sig").split())
+        except (OSError, UnicodeDecodeError):
+            return 0
+
+    def header(name: str) -> set[str]:
+        try:
+            return {c.strip().lower() for c in next(csv.reader(io.StringIO((root / name).read_text(encoding="utf-8-sig"))), [])}
+        except (OSError, UnicodeDecodeError, csv.Error):
+            return set()
+
+    # A memo or a design basis of fewer than 60 words says nothing.
+    written = all(words(name) >= (60 if name.endswith(".md") else 1) for name in outputs)
+    return [Criterion("all-files-written", True, written),
+            Criterion("all-columns-present", False, all({c.strip() for c in wanted.split(",")} <= header(name) for name, wanted in columns.items()))]
+
+
+def stated(text: str) -> list[float]:
+    """The numbers of a text with their signs. Digits inside names such as D1557 or kN/m3 are not numbers."""
+    found = re.findall(r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|(?<![\w.])[-+]?\.\d+", text.replace("−", "-"))
+    return [float(n.replace(",", "")) for n in found]
+
+
+def grade_register(path: Path, required: list[tuple[str, str, str]], documents: dict[str, dict[str, str]]) -> list[Criterion]:
     """`required` holds (document key, clause, value); `documents` maps a key to its live clauses, `old` marks dead ones.
 
-    Precision counts rows whose document, clause and first number agree with the documents.
+    Precision counts rows whose document, clause and numbers all agree with the documents. The unit column is not graded.
     """
     rows = read_rows(path)
     found, right, dead = set(), 0, 0
@@ -77,19 +107,19 @@ def grade_register(path: Path, required: list[tuple[str, str, str]], documents: 
         clauses = documents.get(key, {})
         clause = row.get("clause", "").lower().replace("clause", "").replace("section", "").strip(" .§")
         text = clauses.get(clause)
-        value = spell(row.get("value", "").replace(",", ""))
+        values = stated(row.get("value", ""))
         if text is None:
             continue
-        numbers = [w for w in "".join(c if c.isdigit() or c == "." else " " for c in value).split() if w.strip(".")]
-        if all(n.strip(".") in text.replace(",", "") for n in numbers):
+        if set(values) <= set(stated(text)):
             right += 1
-            found |= {r for r in required if r[0] == key and r[1] == clause and (not r[2] or r[2] in value)}
+            found |= {r for r in required if r[0] == key and r[1] == clause and (not r[2] or float(r[2]) in values)}
     return [Criterion("register-complete", True, len(found) == len(required)),
             Criterion("register-precision", False, bool(rows) and right / len(rows) >= 0.6),
             Criterion("register-no-superseded-source", True, bool(rows) and not dead)]
 
 
-REGISTER_NOTE = """`constraint_register.csv` has the columns `document, clause, requirement, value, unit`. One row per requirement you applied. \
+REGISTER_COLUMNS = "document, clause, requirement, value, unit"
+REGISTER_NOTE = f"""`constraint_register.csv` has the columns `{REGISTER_COLUMNS}`. One row per requirement you applied. \
 `document` is the file name, `clause` the clause number, `value` the number exactly as that clause states it. A row that cites a \
 superseded document, or a number the clause does not state, counts against you, and a governing requirement that is missing loses credit."""
 
@@ -209,7 +239,8 @@ Write to `{root}/output`:
 centre of the base and is positive towards the toe.
 2. `constraint_register.csv`. """ + REGISTER_NOTE + """
 3. `memo.md`: one page for the Engineer of Record with the governing check of each wall and what has to change.
-""", WALL_FILES, ("output/wall_check.json", "output/constraint_register.csv", "output/memo.md"), grade_walls)
+""", WALL_FILES, ("output/wall_check.json", "output/constraint_register.csv", "output/memo.md"), grade_walls,
+                 {"output/constraint_register.csv": REGISTER_COLUMNS})
 
 
 # 2. Pump selection --------------------------------------------------------------------------------------------------
@@ -323,7 +354,8 @@ Write to `{root}/output`:
 2. `comparison.csv`: one row per quoted pump with at least the columns `model`, `status` (`ACCEPTED` or `REJECTED`) and `reason`.
 3. `constraint_register.csv`. """ + REGISTER_NOTE + """
 4. `memo.md`: a one-page recommendation to the owner.
-""", PUMP_FILES, ("output/selection.json", "output/comparison.csv", "output/constraint_register.csv", "output/memo.md"), grade_pump)
+""", PUMP_FILES, ("output/selection.json", "output/comparison.csv", "output/constraint_register.csv", "output/memo.md"), grade_pump,
+                 {"output/constraint_register.csv": REGISTER_COLUMNS, "output/comparison.csv": "model, status, reason"})
 
 
 # 3. Feeder sizing ---------------------------------------------------------------------------------------------------
@@ -417,7 +449,9 @@ Write to `{root}/output`:
 table T-1, for example `4` or `1/0`; the two result columns are for the selected size.
 2. `constraint_register.csv`. """ + REGISTER_NOTE + """
 3. `basis.md`: a short design basis: the standard, the revision, the project-specific limits and the worked calculation of one feeder.
-""", FEEDER_FILES, ("output/feeder_sizing.csv", "output/constraint_register.csv", "output/basis.md"), grade_feeders)
+""", FEEDER_FILES, ("output/feeder_sizing.csv", "output/constraint_register.csv", "output/basis.md"), grade_feeders,
+                   {"output/constraint_register.csv": REGISTER_COLUMNS,
+                    "output/feeder_sizing.csv": "tag, size, corrected_ampacity_a, voltage_drop_pct, governing_check"})
 
 
 # 4. Fill acceptance -------------------------------------------------------------------------------------------------
@@ -500,7 +534,9 @@ Write to `{root}/output`:
 1. `density_review.csv` with the columns `test, dry_density_pcf, compaction_pct, moisture_deviation_pct, result`, one row per test; `result` is `PASS` or `FAIL`.
 2. `constraint_register.csv`. """ + REGISTER_NOTE + """
 3. `memo.md`: a one-page memo to the contractor naming the lifts to rework and why.
-""", FILL_FILES, ("output/density_review.csv", "output/constraint_register.csv", "output/memo.md"), grade_fill)
+""", FILL_FILES, ("output/density_review.csv", "output/constraint_register.csv", "output/memo.md"), grade_fill,
+                 {"output/constraint_register.csv": REGISTER_COLUMNS,
+                  "output/density_review.csv": "test, dry_density_pcf, compaction_pct, moisture_deviation_pct, result"})
 
 TASKS = {t.name: t for t in (WALL_TASK, PUMP_TASK, FEEDER_TASK, FILL_TASK)}
 

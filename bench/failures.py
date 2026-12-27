@@ -48,7 +48,7 @@ def main(root: Path) -> dict:
                       if any(n in json.dumps(call.get("arguments", {})) for n in wanted)), None)
         defects = [d for p in files for d in gate.inspect(p.name, p.read_bytes())]
         rows.append({"task": name, "reward": entry["reward"], "band": band(entry["reward"], len(files)), "files": len(files), "steps": len(steps),
-                     "first_deliverable_step": first,
+                     "first_mention_step": first,
                      "blocking": [f"{d.path}: {d.message}" for d in defects if d.blocking], "notes": [d.message for d in defects if not d.blocking]})
     counts = Counter(row["band"] for row in rows)
     return {"mean": sum(r["reward"] for r in rows) / len(rows), "bands": {b: counts[b] for b in BANDS},
@@ -60,5 +60,5 @@ if __name__ == "__main__":
     (Path(__file__).parent / "results/failures.json").write_text(json.dumps(result, indent=1) + "\n")
     print(json.dumps({k: result[k] for k in ("mean", "bands", "lost")}, indent=1))
     for row in result["tasks"]:
-        print(f"{row['task']:42} {row['reward']:.3f} {row['files']:2} files  first file at step {row['first_deliverable_step']} of {row['steps']}"
+        print(f"{row['task']:42} {row['reward']:.3f} {row['files']:2} files  first named at step {row['first_mention_step']} of {row['steps']}"
               f"  {'; '.join(row['blocking'] + row['notes'])[:150]}")

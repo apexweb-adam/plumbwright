@@ -13,6 +13,7 @@ import asyncio
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -26,10 +27,12 @@ from bench import heldout  # noqa: E402, F401  (adds its task to the list)
 from plumbwright import models  # noqa: E402
 
 RESULTS = HERE / "results"
+FLAGS = ("PW_TOOLKIT", "PW_MILESTONES", "PW_GATE", "PW_REVIEW")
+# Every flag is set in every configuration, so a value left in the environment cannot change a run.
 CONFIGS = {
-    "full": {},
-    "no-review": {"PW_REVIEW": "0"},
-    "bare": {"PW_REVIEW": "0", "PW_GATE": "0", "PW_TOOLKIT": "0", "PW_MILESTONES": "0"},
+    "full": dict.fromkeys(FLAGS, "1"),
+    "no-review": {**dict.fromkeys(FLAGS, "1"), "PW_REVIEW": "0"},
+    "bare": dict.fromkeys(FLAGS, "0"),
 }
 
 
@@ -90,6 +93,14 @@ class LocalSession:
             handle.write(json.dumps(entry) + "\n")
 
 
+def commit() -> str:
+    """The commit that ran, with a mark when the files differ from it."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=HERE.parent, capture_output=True, text=True, check=False).stdout.strip()
+
+    return git("rev-parse", "--short=12", "HEAD") + ("+changes" if git("status", "--porcelain", "--untracked-files=no", "--", ":!bench/results") else "")
+
+
 def spent() -> float:
     path = RESULTS / "ledger.jsonl"
     return sum(json.loads(line).get("dollars", 0.0) for line in path.read_text().splitlines()) if path.exists() else 0.0
@@ -120,6 +131,7 @@ async def one(name: str, config: str, args: argparse.Namespace) -> dict:
     criteria = task.grade(root)
     usage = job.budget.usage
     record = {
+        "commit": commit(), "settings": {k: v for k, v in sorted(os.environ.items()) if k.startswith("PW_")},
         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "task": name, "config": config, "model": model.name,
         "effort": model.effort or "default", "score": tasks.score(criteria), "met": sum(c.met for c in criteria), "criteria": len(criteria),
         "missed": [c.name + (" (hard)" if c.hard else "") for c in criteria if not c.met],
@@ -147,7 +159,12 @@ async def main() -> None:
     parser.add_argument("--venv", required=True, help="Python environment the sandboxed commands may use")
     parser.add_argument("--work", required=True, help="folder for the temporary task folders")
     parser.add_argument("--keep", action="store_true")
+    parser.add_argument("--rate", help="dollars per million tokens as INPUT,OUTPUT,CACHED, for a model without a known price")
     args = parser.parse_args()
+    if args.rate:
+        models.PRICES[args.model] = tuple(float(x) for x in args.rate.split(","))
+    if len(models.PRICES.get(args.model, ())) != 3:
+        raise SystemExit(f"no price is known for {args.model}, so --cap could not hold: give --rate INPUT,OUTPUT,CACHED")
     os.environ["MODEL_NAME"] = args.model
     os.environ.update(CONFIGS[args.config])
     os.environ.setdefault("PW_MAX_DOLLARS", "1.0")

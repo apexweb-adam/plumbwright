@@ -92,6 +92,7 @@ UNITS: dict[str, tuple[float, Dim]] = {
     "a": (1, A), "amp": (1, A), "amps": (1, A), "ka": (1e3, A), "ma": (1e-3, A), "v": (1, VOLT), "kv": (1e3, VOLT),
     "mv": (1e-3, VOLT), "ohm": (1, OHM), "ohms": (1, OHM), "kohm": (1e3, OHM), "mohm": (1e6, OHM),
     "milliohm": (1e-3, OHM), "k": (1, K), "degk": (1, K), "delta_c": (1, K), "delta_f": (5 / 9, K),
+    "mbar": (100, PRESSURE), "mvar": (1e6, POWER), "khz": (1e3, (0, 0, -1, 0, 0)), "mcm": (math.pi / 4 * INCH**2 * 1e-3, AREA),
     # dimensionless
     "percent": (0.01, NONE), "ppm": (1e-6, NONE), "deg": (math.pi / 180, NONE), "rad": (1, NONE), "each": (1, NONE),
     "ea": (1, NONE),
@@ -99,7 +100,10 @@ UNITS: dict[str, tuple[float, Dim]] = {
 # Case decides the meaning of these; everything else is matched without case.
 CASED = {"mW": (1e-3, POWER), "MW": (1e6, POWER), "mV": (1e-3, VOLT), "MV": (1e6, VOLT), "mA": (1e-3, A),
          "MN": (1e6, FORCE), "mN": (1e-3, FORCE), "MPa": (1e6, PRESSURE), "mPa": (1e-3, PRESSURE),
-         "MJ": (1e6, ENERGY), "mJ": (1e-3, ENERGY), "Mg": (1e3, M), "mg": (1e-6, M), "K": (1, K), "kip": (1e3 * LBF, FORCE)}
+         "MJ": (1e6, ENERGY), "mJ": (1e-3, ENERGY), "Mg": (1e3, M), "mg": (1e-6, M), "K": (1, K), "kip": (1e3 * LBF, FORCE),
+         "mohm": (1e-3, OHM), "Mohm": (1e6, OHM), "mWh": (3.6, ENERGY), "MWh": (3.6e9, ENERGY), "mVA": (1e-3, POWER), "MVA": (1e6, POWER),
+         "mvar": (1e-3, POWER), "Mvar": (1e6, POWER), "mL": (1e-6, VOLUME), "ML": (1e3, VOLUME), "MA": (1e6, A),
+         "mHz": (1e-3, (0, 0, -1, 0, 0)), "MHz": (1e6, (0, 0, -1, 0, 0))}
 AFFINE = {"degf": (5 / 9, 459.67), "degc": (1, 273.15)}
 NAMES = {NONE: "", L: "m", M: "kg", T: "s", K: "K", A: "A", AREA: "m^2", VOLUME: "m^3", FORCE: "N", PRESSURE: "Pa",
          ENERGY: "J (or N*m)", POWER: "W", FLOW: "m^3/s", LINE: "N/m", UNIT_WEIGHT: "N/m^3", VOLT: "V", OHM: "ohm"}
@@ -248,7 +252,13 @@ class Step(NamedTuple):
 
 ASSIGN = re.compile(r"^\s*([A-Za-z_]\w*)\s*=(?!=)\s*(.+?)\s*(?:->\s*([^=]+?)\s*(?:=\s*([-+0-9.,eE]+)\s*)?)?$")
 CHECK = re.compile(r"^\s*check\s+(.+?)\s*(<=|>=|<|>)\s*(.+?)\s*$")
-COMPARE = {"<=": operator.le, ">=": operator.ge, "<": operator.lt, ">": operator.gt}
+
+
+def holds(left: float, sign: str, right: float) -> bool:
+    """Compares two results; values that differ only by rounding in the conversion count as equal."""
+    if math.isclose(left, right, rel_tol=1e-9):
+        return "=" in sign
+    return left < right if sign[0] == "<" else left > right
 
 
 def run_sheet(text: str, tolerance: float = 0.005) -> list[Step]:
@@ -265,14 +275,16 @@ def run_sheet(text: str, tolerance: float = 0.005) -> list[Step]:
         if not line:
             continue
         try:
-            if used := failed & set(re.findall(r"[A-Za-z_]\w*", line.split("=", 1)[-1])):
+            match = CHECK.match(line)
+            read = f"{match[1]} {match[3]}" if match else line.split("=", 1)[-1]
+            if used := failed & set(re.findall(r"[A-Za-z_]\w*", read)):
                 raise UnitError(f"{', '.join(sorted(used))} could not be computed above")
-            if match := CHECK.match(line):
+            if match:
                 left, right = evaluate(match[1], names), evaluate(match[3], names)
                 if left.dim != right.dim:
                     raise UnitError(f"cannot compare {dim_name(left.dim) or 'a pure number'} with "
                                     f"{dim_name(right.dim) or 'a pure number'}")
-                ok = COMPARE[match[2]](left.si, right.si)
+                ok = holds(left.si, match[2], right.si)
                 ratio = f", ratio {left.si / right.si:.3f}" if right.si else ""
                 steps.append(Step(number, line, ok, f"{'holds' if ok else 'FAILS'}{ratio}"))
                 continue

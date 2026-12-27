@@ -21,6 +21,10 @@ OFFICE_PART = {".docx": "word/document.xml", ".xlsx": "xl/workbook.xml", ".pptx"
 MAX_MEMBER = 200_000_000
 
 
+def _refuse(name: str) -> None:
+    raise ValueError(f"{name} is not a JSON number")
+
+
 class Defect(NamedTuple):
     path: str
     message: str
@@ -37,7 +41,8 @@ def _spreadsheet(path: str, data: bytes) -> list[Defect]:
     cells = [(title, cell) for title, rows in sheets.items() for row in rows for cell in row if cell.strip()]
     if not cells:
         return [Defect(path, "the workbook has no values", True)]
-    errors = [f"{title}: {cell}" for title, cell in cells if ERROR_CELL.search(cell)]
+    # The value of a cell, or a formula that points nowhere; a sentence may mention an error code.
+    errors = [f"{title}: {cell}" for title, cell in cells if ERROR_CELL.fullmatch(cell.strip()) or (cell.startswith("=") and "#REF!" in cell)]
     defects = [Defect(path, f"{len(errors)} error cells, first {errors[0]}", True)] if errors else []
     stale = sum(cell.startswith("=") for _, cell in cells)
     if stale:
@@ -80,9 +85,9 @@ def inspect(path: str, data: bytes, depth: int = 0) -> list[Defect]:
         if suffix == ".xlsx":
             return _spreadsheet(path, data)
         if suffix == ".json":
-            json.loads(data.decode("utf-8-sig"))
+            json.loads(data.decode("utf-8-sig"), parse_constant=_refuse)
         elif suffix == ".csv":
-            rows = [row for row in csv.reader(io.StringIO(data.decode("utf-8-sig"))) if row]
+            rows = [row for row in csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True) if row]
             widths = {len(row) for row in rows}
             if len(rows) < 2:
                 return [Defect(path, "the table has no data rows", True)]
@@ -100,7 +105,7 @@ def inspect(path: str, data: bytes, depth: int = 0) -> list[Defect]:
             return _placeholders(path, text)
     except docs.Unreadable as exc:
         return [Defect(path, f"cannot be checked here: {exc}", "no PDF reader" not in str(exc))]
-    except (ValueError, zipfile.BadZipFile, KeyError, csv.Error, RuntimeError) as exc:
+    except Exception as exc:  # A damaged file can fail in any reader, and one bad file must not stop the check of the others.
         return [Defect(path, f"does not open: {type(exc).__name__}: {str(exc)[:160]}", True)]
     return []
 
@@ -120,5 +125,9 @@ def check(root: Path, wanted: list[str]) -> list[Defect]:
             defects.append(Defect(name, "the file does not exist", True))
             continue
         for file in files:
-            defects += inspect(str(file.relative_to(root)) if file.is_relative_to(root) else str(file), file.read_bytes())
+            shown = str(file.relative_to(root)) if file.is_relative_to(root) else str(file)
+            try:
+                defects += inspect(shown, file.read_bytes())
+            except OSError as exc:
+                defects.append(Defect(shown, f"cannot be read: {exc.strerror}", True))
     return defects

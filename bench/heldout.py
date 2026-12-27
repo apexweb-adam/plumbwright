@@ -10,7 +10,7 @@ import math
 import re
 from pathlib import Path
 
-from .tasks import REGISTER_NOTE, TASKS, Criterion, Task, grade_register, near, read_rows
+from .tasks import REGISTER_COLUMNS, REGISTER_NOTE, TASKS, Criterion, Task, grade_register, near, read_rows
 
 SECTIONS = [  # designation, weight plf, depth in, web in, Zx in3, Ix in4
     ("W12X19", 19, 12.2, 0.235, 24.7, 130), ("W14X22", 22, 13.7, 0.230, 33.2, 199), ("W12X26", 26, 12.2, 0.230, 37.2, 204),
@@ -110,11 +110,6 @@ def clauses(text: str) -> dict[str, str]:
     return {m[1].rstrip("."): m[2] for m in re.finditer(r"^(\d+(?:\.\d+)?\.?) (.+)$", text, re.M)}
 
 
-def trimmed(value: str) -> str:
-    """`0.4` and `.90` cite the same number as `0.40` and `0.90`."""
-    return re.sub(r"(?<![\d.])0?\.(\d)(?!\d)", r"0.\g<1>0", value)
-
-
 def grade_beams(root: Path) -> list[Criterion]:
     out = root / "output"
     rows = {r.get("tag", ""): r for r in read_rows(out / "beam_selection.csv")}
@@ -126,7 +121,7 @@ def grade_beams(root: Path) -> list[Criterion]:
                      Criterion(f"{beam[0]}-utilisation", False, near(row.get("bending_utilisation", ""), utilisation, 0.02)),
                      Criterion(f"{beam[0]}-deflection", False, near(row.get("live_deflection_in", ""), live, 0.02))]
     live_docs = {Path(name).name.split("_")[0]: clauses(text) for name, text in FILES.items() if name.endswith(".md") and "superseded" not in name}
-    return criteria + grade_register(out / "constraint_register.csv", REQUIRED, {**live_docs, "Rev1!old": {}}, trimmed)
+    return criteria + grade_register(out / "constraint_register.csv", REQUIRED, {**live_docs, "Rev1!old": {}})
 
 
 BEAM_TASK = Task("floor-beams", """Select the nine floor beams of schedule S-201 for the Hallam Street Clinic. The project folder is `{root}/project`.
@@ -137,6 +132,8 @@ Write to `{root}/output`:
 the shape table; `bending_utilisation` is the total load moment divided by the allowable moment, as a fraction, for the selected section.
 2. `constraint_register.csv`. """ + REGISTER_NOTE + """
 3. `basis.md`: a short design basis with the governing documents and the worked calculation of one beam.
-""", FILES, ("output/beam_selection.csv", "output/constraint_register.csv", "output/basis.md"), grade_beams)
+""", FILES, ("output/beam_selection.csv", "output/constraint_register.csv", "output/basis.md"), grade_beams,
+                 {"output/constraint_register.csv": REGISTER_COLUMNS,
+                  "output/beam_selection.csv": "tag, section, bending_utilisation, live_deflection_in, governing_check"})
 
 TASKS[BEAM_TASK.name] = BEAM_TASK

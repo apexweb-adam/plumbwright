@@ -8,12 +8,18 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 
 from . import prompts
-from .models import Call, ContextOverflow, Model, ModelError, Reply, Result, Turn, Usage
-from .tools import Toolbox
+from .models import Call, ContextOverflow, Model, ModelError, Rejected, Reply, Result, Turn, Usage
+from .tools import VIEW, Toolbox
 
 PARALLEL = 4
 KEEP_TURNS = 16  # Tool outputs of the newest turns are never shortened.
 STUB = 600
+# What to keep after an overflow, one step after another: newest turns left whole, and characters per older tool output.
+SQUEEZE = ((4, STUB), (0, 2000), (0, 200))
+
+
+class OutOfTime(ModelError):
+    """Too little time is left for another model call."""
 
 
 @dataclass
@@ -46,7 +52,7 @@ class Budget:
         self.spent += usage.cost(model) or 0.0
 
 
-def shorten(turns: list[Turn], keep_turns: int = KEEP_TURNS) -> tuple[list[Turn], int]:
+def shorten(turns: list[Turn], keep_turns: int = KEEP_TURNS, stub: int = STUB) -> tuple[list[Turn], int]:
     """Cuts old tool outputs and drops old images. Returns the new history and the number of characters saved."""
     edge = max(1, len(turns) - keep_turns)
     kept, saved = [], 0
@@ -57,12 +63,28 @@ def shorten(turns: list[Turn], keep_turns: int = KEEP_TURNS) -> tuple[list[Turn]
         results = []
         for r in turn.results:
             text = r.text
-            if len(text) > STUB * 2:
-                text = f"{text[:STUB]}\n[older output shortened: run the command again if you need the rest]"
+            if len(text) > stub + 200:
+                text = f"{text[:stub]}\n[older output shortened: run the command again if you need the rest]"
             saved += len(r.text) - len(text) + len(r.image) // 200
             results.append(Result(r.call, text))
         kept.append(replace(turn, results=results))
     return kept + turns[edge:], saved
+
+
+def without_images(turns: list[Turn]) -> tuple[list[Turn], int]:
+    """Takes the images out of the history. Returns it with the number of images removed."""
+    count = sum(bool(r.image) for t in turns for r in t.results)
+    return [replace(t, results=[Result(r.call, f"{r.text}\n[the model API did not accept this image]") if r.image else r for r in t.results])
+            if any(r.image for r in t.results) else t for t in turns], count
+
+
+def digest(turns: list[Turn]) -> str:
+    """What a conversation did, put together without a model, for when it no longer fits any request."""
+    said = next((t.text for t in reversed(turns) if t.role == "model" and t.text), "")
+    calls = [f"- {c.name} {' '.join(str(c.args.get('path') or c.args.get('command') or c.args)[:200].split())}"
+             for t in turns if t.role == "model" for c in t.calls]
+    return (f"The conversation grew too long and was cut without a note from you. Your last words: {said[-1500:] or '(none)'}\n\nYour last "
+            "tool calls:\n" + "\n".join(calls[-30:]) + "\n\nLook at the files on disk before you go on, and print less at a time.")
 
 
 class Agent:
@@ -74,7 +96,9 @@ class Agent:
                  log: Callable[[str], Awaitable[None]] | None = None,
                  report: Callable[[Usage], Awaitable[None]] | None = None):
         self.model, self.system, self.tools, self.budget = model, system, tools, budget
+        self.first = first
         self.turns = [Turn("user", first)]
+        self.refused_images = 0
         self.closing_tool, self.closer, self.watch = closing_tool, closer, watch
         self.compact_at, self.max_calls = compact_at, max_calls
         self._log, self._report = log, report
@@ -89,7 +113,9 @@ class Agent:
 
     async def ask(self, tools: bool = True) -> Reply:
         # Leave time to write a reply off and still hand in.
-        allowance = max(20.0, self.budget.left() - self.budget.reserve * 0.1)
+        allowance = self.budget.left() - self.budget.reserve * 0.1
+        if allowance < 1:
+            raise OutOfTime("no time is left for another model call")
         reply = await self.model.ask(self.system, self.turns, self.tools.schemas if tools else [], allowance)
         self.budget.book(reply.usage, self.model.name)
         self.budget.calls += 1
@@ -105,13 +131,50 @@ class Agent:
         if saved / 4 >= self.compact_at * 0.3:
             self.prompt_size -= saved // 4
             return
-        first = self.turns[0]
+        before = list(self.turns)
         self._say(prompts.HANDOVER)
-        reply = await self.ask(tools=False)
+        try:
+            reply = await self.ask(tools=False)
+        except ModelError:
+            self.turns = before  # The request for a note must not stay in the conversation.
+            raise
         # The provider's own parts of the note are bound to the old history: keep the text only.
-        self.turns = [Turn("user", f"{first.text}\n\n{prompts.RESUME.format(notes=reply.turn.text)}")]
-        self.prompt_size = 0
+        self._restart(reply.turn.text or digest(before))
         await self.log("compact: replaced the history with a handover note")
+
+    def _restart(self, notes: str) -> None:
+        self.turns = [Turn("user", f"{self.first}\n\n{prompts.RESUME.format(notes=notes)}")]
+        self.prompt_size = 0
+
+    async def _squeeze(self, step: int) -> bool:
+        """Makes the conversation smaller after an overflow, harder each time. False when nothing is left to cut."""
+        for keep, stub in SQUEEZE[step - 1:]:
+            self.turns, saved = shorten(self.turns, keep, stub)
+            if saved > 0:
+                await self.log(f"the context overflowed: shortened tool outputs by {saved} characters")
+                return True
+        if len(self.turns) == 1:
+            return False
+        await self.log("the context overflowed: started a new conversation from a list of the work done")
+        self._restart(digest(self.turns))
+        return True
+
+    async def _repair(self, exc: Rejected) -> bool:
+        """Changes a conversation the API refuses. False when a change cannot help."""
+        if exc.status in (401, 402, 403, 404):
+            return False
+        self.turns, removed = without_images(self.turns)
+        if removed:
+            self.refused_images += 1
+            if self.refused_images > 1:
+                self.tools.schemas = [t for t in self.tools.schemas if t is not VIEW]
+            await self.log(f"took {removed} images out of the conversation")
+            return True
+        if len(self.turns) == 1:
+            return False
+        await self.log("started a new conversation from a list of the work done")
+        self._restart(digest(self.turns))
+        return True
 
     def _say(self, text: str) -> None:
         """Adds a message from the harness, joined to the last one when that is not the model's."""
@@ -174,18 +237,20 @@ class Agent:
                     await self.compact()
                 if await self._step():
                     return True
-                failures = 0
+                failures = overflowed = 0
             except ContextOverflow:
                 overflowed += 1
-                await self.log("the context overflowed")
-                if overflowed > 3:
+                if not await self._squeeze(overflowed):
+                    await self.log("the assignment alone does not fit the context")
                     return False
-                self.turns, _ = shorten(self.turns, keep_turns=max(2, KEEP_TURNS >> (2 * overflowed)))
                 continue
+            except OutOfTime as exc:
+                await self.log(str(exc))
+                return False
             except ModelError as exc:
                 failures += 1
                 await self.log(f"model call failed: {exc}")
-                if failures >= 3:
+                if failures >= 3 or (isinstance(exc, Rejected) and not await self._repair(exc)):
                     return False
                 continue
             silent = 0 if self.calls > before else silent + 1

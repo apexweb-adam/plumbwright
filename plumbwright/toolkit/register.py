@@ -67,6 +67,7 @@ def numbers(text: str) -> list[float]:
 @lru_cache(maxsize=4096)
 def _plain(text: str) -> str:
     """`FIVE sizes` reads as `5 sizes`, `9 1/2 in` as `9.5 in`, and `kips per square foot` as `kips/ft^2`."""
+    text = text.replace("−", "-")
     for sign, fraction in FRACTIONS.items():
         text = text.replace(sign, f" {fraction}")
     text = MIXED.sub(lambda m: f"{int(m[1]) + int(m[2]) / int(m[3]):g}", re.sub(r"(?<=\d)  (?=\d/\d)", " ", text))
@@ -74,21 +75,32 @@ def _plain(text: str) -> str:
     text = re.sub(r"(?:°|\bdeg(?:rees?|\.)?)\s*([CF])(?:elsius|ahrenheit)?\b", r"°\1", text)
     text = re.sub(r"\s+per\s+square\s+(?:foot|feet)\b", "/ft^2", text)
     text = re.sub(r"\s+per\s+(?=[A-Za-z])", "/", text)
-    return re.sub(r"(?<=\d)(?=[A-Za-z%°])", " ", text)
+    return re.sub(r"(?<=\d)(?=[A-Za-z%°])(?![eE][-+]?\d)", " ", text)
 
 
 @lru_cache(maxsize=4096)
 def _number_spans(text: str) -> tuple[tuple[float, int], ...]:
-    return tuple((float(m.group().replace(",", "")), m.end()) for m in NUMBER.finditer(_plain(text)))
+    """The numbers of a text with the place each one ends. The minus in `5 -10 mm` is a dash between two numbers."""
+    plain = _plain(text)
+    return tuple((abs(n) if re.search(r"\d\s*$", plain[:m.start()][-4:]) else n, m.end())
+                 for m in NUMBER.finditer(plain) for n in [float(m.group().replace(",", ""))])
 
 
 def same(a: float, b: float) -> bool:
     return abs(a - b) <= 1e-9 * max(abs(a), abs(b), 1e-12)
 
 
-def contains(text: str, value: float) -> bool:
-    return any(same(abs(value), abs(n)) or same(abs(value) * 100, abs(n)) or same(abs(value), abs(n) * 100)
-               for n, _ in _number_spans(text))
+PERCENT = re.compile(r"\s*(?:%|percent\b|per cent\b|pct\b|percentage\b)", re.I)
+
+
+def contains(text: str, value: float, percent: bool = False) -> bool:
+    """Whether the text states the number. `0.95` answers to `95 percent`, and `95 %` to `0.95`, only when the percent is written."""
+    def agrees(n: float, end: int) -> bool:
+        if PERCENT.match(_plain(text), end):
+            return same(value * 100, n)
+        return percent and same(value, n * 100)
+
+    return any(same(value, n) or agrees(n, end) for n, end in _number_spans(text))
 
 
 UNIT_AFTER = re.compile(r"\s*([A-Za-z°%µ][A-Za-z°%µ²³]*(?:[·*/^-][A-Za-z²³0-9]+)*)")
@@ -98,7 +110,7 @@ def units_after(text: str, value: float) -> list[tuple[str, units.Quantity | Non
     """The unit that follows each occurrence of `value`, None where no unit does."""
     found = []
     for number, end in _number_spans(text):
-        if same(abs(number), abs(value)):
+        if same(number, value):
             match = UNIT_AFTER.match(_plain(text), end)
             found.append((match[1], units.parse_unit(match[1])) if match else ("", None))
     return found
@@ -107,7 +119,7 @@ def units_after(text: str, value: float) -> list[tuple[str, units.Quantity | Non
 def clause_labels(cell: str) -> list[str]:
     """Clause numbers named in a register cell: `Section 3.2; Notes 4.1 and 4.2` gives three."""
     cell = re.split(r":\s", cell, maxsplit=1)[0]
-    cell = re.sub(r"\b\d+\s+CFR\b", " ", cell)
+    cell = re.sub(r"\b\d+\s+CFR\b|\b(?:pages?|pp?|pg|sheets?|sht)\b\.?\s*\d+(?:\s*(?:-|to|and|,)\s*\d+)*", " ", cell, flags=re.I)
     labels = []
     for match in re.finditer(rf"(?P<table>table\s+)?(?<![\w.])(?P<label>{docs.LABEL})(?![\w])", cell, re.I):
         label = match["label"].rstrip(".")
@@ -159,6 +171,11 @@ class Library:
             path = document.path.lower()
             if cleaned and (cleaned == path or path.endswith("/" + cleaned)):
                 return document
+        # A file name anywhere in the cell decides: "Drawings index (drawings/README.txt)".
+        for file in re.findall(r"[\w./-]+\.[a-z]{2,4}\b", cleaned):
+            exact = [d for d in self.documents if f"/{d.path.lower()}".endswith("/" + file.lstrip("./"))]
+            if len(exact) == 1:
+                return exact[0]
         # What follows a bracket is a remark: "Spec 23 25 16 (March 2023)".
         wanted = self._tokens(re.sub(r"\([^)]*\)", " ", name)) or self._tokens(name)
         revision = {w for w in wanted if re.fullmatch(r"rev(\d{1,2}|[a-z])", w)}
@@ -207,7 +224,8 @@ def check_row(number: int, cells: dict[str, str], library: Library) -> list[Find
     if len(labels) > MAX_CLAUSES:
         findings.append(fault("too-many-clauses", f"{len(labels)} clauses in one row, the limit is {MAX_CLAUSES}: split it"))
     sections = []
-    if len(document.sections) < 3:  # Spreadsheets and drawings have no clause numbers: the whole file is the source.
+    # Tables, drawings and letters without numbered clauses: the whole file is the source.
+    if not document.sections or document.path.lower().endswith((".csv", ".xlsx", ".xlsm", ".dxf")):
         sections, labels = [docs.Section(document.path, "", document.text)], []
     for label in labels:
         hits = find_sections(document, label)
@@ -215,23 +233,24 @@ def check_row(number: int, cells: dict[str, str], library: Library) -> list[Find
             findings.append(fault("unknown-clause", f"clause {label} is not in {document.path}"))
         sections.extend(hits)
     claimed = numbers(value)
+    percent = bool(re.search(r"%|\bper ?cent|\bpct\b", f"{value} {unit}", re.I))
     if len(claimed) > MAX_NUMBERS:
         findings.append(fault("too-many-numbers", f"{len(claimed)} numbers in one row, the limit is {MAX_NUMBERS}: split it"))
     if not sections:
-        if not labels and claimed and not any(contains(document.text, n) for n in claimed):
+        if not labels and claimed and not any(contains(document.text, n, percent) for n in claimed):
             findings.append(fault("number-not-in-document", f"none of the numbers in {value[:60]!r} is in {document.path}"))
         return findings
     cited = "\n".join(_body(s.text) for s in sections)
     for n in claimed:
-        if contains(cited, n):
+        if contains(cited, n, percent):
             findings.extend(_unit_findings(fault, cited, n, value, unit, claimed))
             continue
-        elsewhere = [s.label for s in document.sections if contains(_body(s.text), n)]
+        elsewhere = [s.label for s in document.sections if contains(_body(s.text), n, percent)]
         if elsewhere:
             narrow = [e for e in elsewhere if not any(docs.is_child(o, e) for o in elsewhere)]
             where = ", ".join(list(dict.fromkeys(narrow))[:3])
             findings.append(fault("number-in-other-clause", f"{n:g} is not in clause {', '.join(labels)}; it is in {where}"))
-        elif contains(document.text, n):
+        elif contains(document.text, n, percent):
             findings.append(fault("number-in-other-clause", f"{n:g} is in {document.path} but not in clause {', '.join(labels)}"))
         else:
             findings.append(fault("number-not-in-document", f"{n:g} is not in {document.path}: cite the stated value, "
@@ -259,6 +278,17 @@ REQUIRES = re.compile(r"\b(?:shall|must|is required|are required|not (?:be )?(?:
 MANY = 40  # A code or a handbook has more requirements than a project uses: only shorter documents are listed.
 
 
+def _tokens(text: str) -> list[str]:
+    return re.findall(r"[a-z]+|\d+", text.lower())
+
+
+def is_header(section: docs.Section, path: str) -> bool:
+    """Whether a heading only repeats the document's own number, as `RFI-112 Response` does in RFI-112_Response.md."""
+    number = DOCUMENT_NUMBER.search(re.sub(r"_", " ", path.rsplit("/", 1)[-1].rsplit(".", 1)[0]))
+    own = _tokens(number.group()) if number else []
+    return len(own) > 1 and _tokens(f"{section.label.removeprefix('table ')} {section.title}")[:len(own)] == own
+
+
 def uncited(library: Library, cited: set[tuple[str, str]]) -> tuple[tuple[str, str, str], ...]:
     """Clauses of live project documents that state a requirement and that no register row cites.
 
@@ -270,10 +300,10 @@ def uncited(library: Library, cited: set[tuple[str, str]]) -> tuple[tuple[str, s
             continue
         labels = {label for path, label in cited if path == document.path}
         rules = []
-        printed = Counter(section.label for section in document.sections)
+        printed = Counter((section.label, re.sub(r"\d+", "", section.title)) for section in document.sections)
         for section in document.sections:
-            if printed[section.label] > 2 or section.label.lower() in document.path.lower().replace("_", " "):
-                continue  # A page header: the document's own number, not a clause.
+            if printed[section.label, re.sub(r"\d+", "", section.title)] > 2 or is_header(section, document.path):
+                continue  # A page header, not a clause.
             if any(docs.is_child(s.label, section.label) for s in document.sections):
                 own = section.text.splitlines()[0] if section.text else ""  # The children speak for themselves.
             else:

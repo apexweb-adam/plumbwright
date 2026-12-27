@@ -10,7 +10,7 @@ An agent harness for [Physical-Engineering's Last Exam](https://ple-bench.com/co
 python3 demo.py
 ```
 
-Python 3.11 or newer, nothing to install, no key, no network. The demo takes files that Gemini Helium delivered in a recorded run. Every cable size in them is right, and they score 0.385 because one requirement was applied but never registered. The checks name the clause; with that row added the same files score 1.000. It then breaks the register in five ways and shows what is caught. The same page is written to `demo/report.html`.
+Python 3.11 or newer, nothing to install, no key, no network. The demo takes files that Gemini Helium delivered in a recorded run. Every cable size in them is right, and they score 0.386 because one requirement was applied but never registered. The checks name the clause; with that row added the same files score 1.000. It then breaks the register in five ways and shows what is caught. The same page is written to `demo/report.html`.
 
 ## How it works
 

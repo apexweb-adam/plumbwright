@@ -15,15 +15,22 @@ from pathlib import Path
 from typing import NamedTuple
 from xml.etree import ElementTree
 
+from . import units
+
 TEXT_SUFFIXES = {".txt", ".md", ".csv", ".json", ".xml", ".html", ".htm", ".yaml", ".yml", ".ifc", ".inp", ".fds", ".log"}
 READABLE = TEXT_SUFFIXES | {".pdf", ".docx", ".xlsx", ".xlsm", ".dxf", ".eml"}
 MAX_BYTES = 40_000_000
-STALE_PATH = re.compile(r"supersed|obsolete|archive|withdrawn|cancell?ed|void(?:ed)?(?=[\W_]|$)|(?:^|/)old(?=/)", re.I)
+# Whole words only: a superseding addendum, a void ratio and an archive room are live subjects.
+STALE_PATH = re.compile(r"(?<![a-z])(?:superseded|obsolete|archived|withdrawn|cancell?ed|voided"
+                        r"|void(?![\W_]*(?:ratio|content|space|form|fill|volume|depth|fraction|slab|deck|test)))(?![a-z])"
+                        r"|(?:^|/)(?:old|archives?|void)(?=/)", re.I)
 # Only a plain declaration counts: "supersedes Rev 0" or "documents marked SUPERSEDED are not in force" is a live document talking.
 STALE_TEXT = re.compile(r"\bthis (?:document|report|letter|standard|specification|section|revision|issue|edition|drawing|sheet|memo(?:randum)?) "
                         r"(?:is|was|has been) "
                         r"(?:hereby )?(?:superseded|withdrawn|cancell?ed)\b", re.I)
 STALE_STAMP = re.compile(r"^\W*(?:[Ss]tatus:?\s*|STATUS:?\s*)?(?:SUPERSEDED|WITHDRAWN|CANCELL?ED|VOID)\b[^a-z]{0,40}(?:by\b.*)?$")
+STALE_STATUS = re.compile(r"^\W*status\W+(?:superseded|withdrawn|cancell?ed|obsolete|void(?!\s+(?:ratio|content))|not (?:valid|current|in force))\b"
+                          r"|^\W*(?:superseded|replaced|withdrawn) by\b.{0,80}$", re.I)
 
 
 class Section(NamedTuple):
@@ -178,6 +185,23 @@ HEADING = re.compile(rf"^\s*(?:#+\s*)?(?P<kind>section|sec\.|clause|cl\.|article
                      rf"\s*(?P<label>{LABEL}|\([a-z0-9]{{1,3}}\))(?P<end>[.):]?)(?:\s+|$)(?P<title>.*)$", re.I)
 
 
+# Units that are also words a sentence can start with.
+WORD_UNITS = {"in", "a", "day", "days", "bar", "min", "minutes", "hours", "ton", "tons", "acre", "each", "foot", "feet", "year", "years", "mil"}
+
+
+def is_wrapped(label: str, title: str, before: str) -> bool:
+    """Whether `3.5 kPa absolute.` is the rest of a sentence from the line above, and not a clause 3.5."""
+    if not re.fullmatch(r"\d+\.\d+", label):
+        return False
+    before = before.strip()
+    runs_on = bool(before) and before[-1] not in ".:;!?|" and not before.startswith("#")
+    word = (re.match(r"[°%]?[A-Za-zµΩ]*(?:[/·*^-][A-Za-z0-9²³]+)*", title) or [""])[0]
+    if word and units.parse_unit(word) is not None and (
+            word.lower() not in WORD_UNITS or (runs_on and (word.islower() or len(before) >= 40))):
+        return True
+    return runs_on and len(before) >= 40 and title[:1].islower()
+
+
 def split_sections(text: str) -> tuple[Section, ...]:
     """Numbered clauses in reading order; a clause's text runs until the next clause that is not its child."""
     lines = text.splitlines()
@@ -194,6 +218,8 @@ def split_sections(text: str) -> tuple[Section, ...]:
             continue  # "0.50 x dead load" starts with a value.
         if not kind and re.match(r"^[\d.,|%x×/=<>±-]", title):
             continue  # Rows of numbers.
+        if not kind and not match["end"] and is_wrapped(label, title, lines[number - 1] if number else ""):
+            continue
         if kind == "table":
             label = f"table {label}"
         elif label.startswith("("):
@@ -223,7 +249,7 @@ def stale_reason(path: str, text: str) -> str:
     if match := STALE_PATH.search(path):
         return f"path contains {match.group()!r}"
     for line in text[:900].splitlines()[:10]:
-        if STALE_TEXT.search(line) or STALE_STAMP.match(line.strip()):
+        if STALE_TEXT.search(line) or STALE_STAMP.match(line.strip()) or STALE_STATUS.match(line):
             return f"title block says {line.strip()[:90]!r}"
     return ""
 

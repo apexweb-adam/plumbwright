@@ -8,6 +8,7 @@ import posixpath
 import re
 import shlex
 import time
+from collections.abc import Awaitable
 from dataclasses import replace
 from typing import Any
 
@@ -19,6 +20,9 @@ from plumbwright.toolkit import bundle
 FALLBACK_SEC = 6 * 3600
 # Tokens in the conversation at which it is shortened, by context window.
 COMPACT_AT = {"gpt-oss-120b": 85_000, "gemma-4-26b": 150_000, "glm-5.2": 130_000, "claude-opus-5-5": 400_000}
+
+MAX_SHEETS = 12
+SYSTEM_FOLDERS = ("/", "/tmp", "/usr", "/etc", "/bin", "/home", "/root", "/opt", "/mnt", "/var", "/data")
 
 
 def flag(name: str, default: str = "1") -> bool:
@@ -70,22 +74,41 @@ class Task:
     async def shell(self, command: str, timeout: int = 120) -> tuple[int, str]:
         return await self.box.shell(command, timeout)
 
+    async def attempt(self, what: str, work: Awaitable[Any], otherwise: Any) -> Any:
+        """Runs a helper step. The task goes on without it when the container refuses something."""
+        try:
+            return await work
+        except taskbridge.Cancelled:
+            raise
+        except Exception as exc:
+            await self.log(f"{what} failed: {type(exc).__name__}: {exc}")
+            return otherwise
+
     async def find_docs(self) -> str:
         """The folder that holds the project documents: the one the instructions name, else the working directory."""
+        home = self.session.workdir or "/"
         paths = [p.rstrip("/.,") for p in re.findall(r"(?<![\w.])/(?:[\w.@+-]+/?)+", self.session.instruction)]
-        seen = [p for p in dict.fromkeys(paths) if p.count("/") >= 1][:20]
-        if self.session.workdir not in ("", "/"):
-            seen.append(self.session.workdir)
-        if not seen:
-            return self.session.workdir or "/"
-        _, text = await self.shell(f"for p in {' '.join(map(shlex.quote, seen))}; do [ -d \"$p\" ] && echo \"$p\"; done")
-        folders = [line for line in text.splitlines() if line in seen and line not in ("/", "/tmp", "/usr", "/etc", "/bin")]
-        inputs = [f for f in folders if not re.search(r"/(?:output|out|deliverables?|submission)$", f)]
-        return min(inputs, key=len) if inputs else self.session.workdir or "/"
+        paths += [posixpath.dirname(p) for p in paths if re.search(r"\.\w{1,5}$", p)]
+        named = [p for p in dict.fromkeys(paths) if p not in ("", home) and not re.search(r"/(?:output|out|deliverables?|submission)(?:/|$)", p)][:20]
+        if not named:
+            return home
+        _, text = await self.shell(f"for p in {' '.join(map(shlex.quote, named))}; do [ -d \"$p\" ] && echo \"$p\"; done")
+        folders = [line for line in text.splitlines() if line in named and line not in SYSTEM_FOLDERS]
+        if not folders:
+            return home
+        # Two folders of one project are read from their common parent; unrelated ones, the larger.
+        common = posixpath.commonpath(folders)
+        if common not in SYSTEM_FOLDERS and (common != home or home in folders):
+            return common
+        counts = {}
+        for folder in folders:
+            _, text = await self.shell(f"find {shlex.quote(folder)} -type f 2>/dev/null | head -5000 | wc -l")
+            counts[folder] = int(text) if text.strip().isdigit() else 0
+        return max(folders, key=lambda f: counts[f])
 
     async def prepare(self) -> str:
         """Puts the checking tool into the container and returns the list of documents."""
-        self.docs = await self.find_docs()
+        self.docs = await self.attempt("the search for the documents", self.find_docs(), self.session.workdir or "/")
         if not flag("PW_TOOLKIT"):
             return ""
         await self.shell(f"mkdir -p {posixpath.dirname(tools.PW)}")
@@ -108,8 +131,11 @@ class Task:
                     async def call(args: dict[str, Any], client=client, name=tool["name"]) -> str:
                         return mcp_text(await client.call_tool(name, args))
                     self.box.add_remote(tool, call)
-            except (taskbridge.MCPError, taskbridge.TaskError, KeyError) as exc:
+            except taskbridge.Cancelled:
+                raise
+            except Exception as exc:  # A tool server can fail in many ways, and the task goes on without it.
                 await self.log(f"MCP server {url} is not usable: {exc}")
+        self.box.fold()
 
     # While the engineer works
 
@@ -147,15 +173,22 @@ class Task:
             return blocking, consider
         pw = f"python3 {tools.PW}"
         code, text = await self.shell(f"{pw} gate --root / {' '.join(map(shlex.quote, self.box.outputs))}", 180)
-        if code == 1:
+        if code not in (0, 1) or "blocking defects" not in text:
+            consider.append(f"the check of the output files did not finish (exit code {code}): open every file yourself.\n{text[-500:]}")
+        elif code == 1:
             blocking += [line for line in text.splitlines() if line.startswith("DEFECT") and "does not exist" not in line][:30]
         consider += [line for line in text.splitlines() if line.startswith("note:")][:10]
         if isinstance(register := args.get("register"), str) and register.strip():
+            register = posixpath.join(self.session.workdir, register.strip())
             code, text = await self.shell(f"{pw} cite {shlex.quote(register)} --docs {shlex.quote(self.docs)}", 240)
             if code:
                 consider.append(f"register {register}:\n{tools.clip(text, 7000)}")
-        for sheet in args.get("calc_sheets") or []:
-            code, text = await self.shell(f"{pw} calc {shlex.quote(str(sheet))}", 60)
+        sheets = args.get("calc_sheets") or []
+        if not isinstance(sheets, list) or not all(isinstance(s, str) and s.strip() for s in sheets) or len(sheets) > MAX_SHEETS:
+            consider.append(f"calc_sheets must be a list of at most {MAX_SHEETS} file paths; no sheet was re-computed")
+            sheets = []
+        for sheet in sheets:
+            code, text = await self.shell(f"{pw} calc {shlex.quote(posixpath.join(self.session.workdir, sheet.strip()))}", 60)
             if code:
                 failed = "\n".join(line for line in text.splitlines() if not line.startswith("ok"))
                 consider.append(f"calculation sheet {sheet}:\n{tools.clip(failed, 4000)}")
@@ -166,7 +199,8 @@ class Task:
         self.session.final_message = self.final  # Survives a cancel or a failure of the harness.
         closing = self.budget.closing()
         if flag("PW_GATE"):
-            blocking, consider = await self.inspect(call.args)
+            unchecked: tuple[list[str], list[str]] = ([], ["the checks could not run: open every output file yourself"])
+            blocking, consider = await self.attempt("the check at the hand-in", self.inspect(call.args), unchecked)
             # Missing files are always worth another round. The softer checks get one round, because they can be wrong.
             limit = 4 if blocking else 1
             if (blocking or consider) and self.refusals < limit and not (closing and not blocking):
@@ -180,7 +214,7 @@ class Task:
                 return False, "\n\n".join(parts) + "\n\nThen call finish again."
         if flag("PW_REVIEW") and not self.reviewed and not closing and self.budget.left() > self.budget.total * 0.2:
             self.reviewed = True
-            if items := await self.review():
+            if items := await self.attempt("the independent check", self.review(), []):
                 return False, prompts.findings(items)
         await self.log("handed in")
         return True, "handed in"
@@ -237,12 +271,15 @@ class Task:
     async def run(self) -> str:
         self.box = tools.Toolbox(self.session, [tools.BASH, tools.WRITE, tools.EDIT, tools.VIEW, tools.OUTPUTS, tools.FINISH],
                                  self.model.images, longest=lambda: self.budget.left() - self.budget.reserve * 0.1)
-        listing = await self.prepare()
+        listing = await self.attempt("the setup of the checking tool", self.prepare(), "")
+        if models.Usage().cost(self.model.name) is None:
+            await self.log(f"no price is known for {self.model.name}: time and calls limit this run, not money")
         await self.add_mcp()
         system = prompts.ENGINEER + (prompts.TOOLKIT.format(pw=tools.PW, docs=self.docs) if self.has_pw else "")
         engineer = Agent(self.model, system, prompts.assignment(self.session.instruction, self.session.workdir, listing), self.box,
                          self.budget, closing_tool="finish", closer=self.hand_in, compact_at=self.compact_at,
-                         max_calls=int(number("PW_MAX_CALLS", 1200)), watch=self.watch, log=self.log, report=self.report)
+                         max_calls=int(number("PW_MAX_CALLS", 1200)),
+                         watch=lambda agent: self.attempt("the milestone check", self.watch(agent), ""), log=self.log, report=self.report)
         accepted = await engineer.run()
         if not accepted:
             await self.log(f"stopped without an accepted hand-in after {engineer.calls} tool calls")

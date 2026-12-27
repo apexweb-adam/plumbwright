@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import posixpath
 import re
@@ -12,10 +13,20 @@ from typing import Any
 from .models import Call, Result
 
 KEEP = 16_000
+MANY_TOOLS, LONG_SCHEMAS = 40, 40_000  # Above either, the task's own tools are looked up instead of declared one by one.
 SCRATCH = os.environ.get("PW_SCRATCH", "/tmp")
 PW = f"{SCRATCH}/.pw/pw.pyz"
 SEARCH = os.environ.get("PW_SEARCH", "/")  # Where a designer can have left files.
-IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+IMAGES = (".png", ".jpg", ".jpeg", ".webp")
+
+
+def image_type(data: bytes) -> str:
+    """The type of an image by its content: a model API refuses the whole request when the type is wrong."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n") and data.rstrip(b"\0").endswith(b"IEND\xaeB`\x82"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    return "image/webp" if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else ""
 
 
 def schema(name: str, description: str, required: list[str], **properties: dict[str, Any]) -> dict[str, Any]:
@@ -38,6 +49,9 @@ FINISH = schema("finish", "Hand in. The outputs are checked first; blocking defe
                 register={**STRING, "description": "Absolute path of the requirements register, if the instructions ask for one. It may "
                                                    "be a working copy when the register is delivered inside an archive."},
                 calc_sheets={**STRINGS, "description": "Absolute paths of `pw calc` sheets to re-compute."})
+FIND_TOOLS = schema("find_tools", "", ["query"], query={**STRING, "description": "Words from the name or the purpose."})
+CALL_TOOL = {"name": "call_tool", "description": "Call one tool found with find_tools.", "parameters": {
+    "type": "object", "properties": {"name": STRING, "arguments": {"type": "object"}}, "required": ["name", "arguments"]}}
 REPORT = schema("report", "Hand in the check.", ["findings"], findings={
     "type": "array", "items": {"type": "object", "required": ["output", "claim", "source", "expected", "severity"], "properties": {
         "output": {**STRING, "description": "File and place in it."}, "claim": {**STRING, "description": "What the output says."},
@@ -63,6 +77,7 @@ class Toolbox:
         self.schemas = [t for t in tools if images or t is not VIEW]
         self.outputs: list[str] = []
         self.remote: dict[str, Callable[[dict[str, Any]], Awaitable[str]]] = {}
+        self.catalog: list[dict[str, Any]] = []
 
     def add_remote(self, tool: dict[str, Any], run: Callable[[dict[str, Any]], Awaitable[str]]) -> None:
         """Adds a tool of one of the task's own MCP servers."""
@@ -74,6 +89,26 @@ class Toolbox:
         self.schemas.append({"name": name, "description": str(tool.get("description") or "")[:2000], "parameters": parameters})
         self.remote[name] = run
 
+    def fold(self) -> None:
+        """A long list of remote tools would fill the context: two tools to look them up and call them take its place."""
+        remote = [t for t in self.schemas if t["name"] in self.remote]
+        if len(remote) <= MANY_TOOLS and len(json.dumps(remote)) <= LONG_SCHEMAS:
+            return
+        self.catalog = remote
+        names = ", ".join(t["name"] for t in remote)
+        about = f"Search the {len(remote)} tools this task offers; shows the arguments of the best matches. Names: {clip(names, 3000)}"
+        self.schemas = [t for t in self.schemas if t["name"] not in self.remote] + [{**FIND_TOOLS, "description": about}, CALL_TOOL]
+
+    def search(self, query: Any) -> str:
+        words = set(re.findall(r"[a-z0-9]+", str(query).lower()))
+
+        def rank(tool: dict[str, Any]) -> int:
+            name, about = tool["name"].lower(), tool["description"].lower()
+            return sum(3 * (w in name) + (w in about) for w in words) + 10 * (name == str(query).strip().lower())
+
+        best = [t for t in sorted(self.catalog, key=rank, reverse=True) if rank(t)][:8]
+        return "\n\n".join(clip(json.dumps(t), 6000) for t in best) or "no tool matches; try other words"
+
     def _path(self, value: Any) -> str:
         if not isinstance(value, str) or not value.strip():
             raise ValueError("the path is missing")
@@ -81,7 +116,7 @@ class Toolbox:
 
     async def shell(self, command: str, timeout: int = 120) -> tuple[int, str]:
         if self.longest is not None:
-            timeout = max(5, min(timeout, int(self.longest())))
+            timeout = min(timeout, int(self.longest()))
         done = await self.session.exec(command, timeout_sec=max(1, min(timeout, 600)))
         text = str(done.get("output", ""))
         if done.get("timed_out"):
@@ -97,6 +132,13 @@ class Toolbox:
         try:
             if call.name in self.remote:
                 return Result(call, clip(await self.remote[call.name](args)))
+            if self.catalog and call.name == "find_tools":
+                return Result(call, clip(self.search(args.get("query"))))
+            if self.catalog and call.name == "call_tool":
+                name, given = args.get("name"), args.get("arguments")
+                if name not in self.remote or not isinstance(given, dict):
+                    raise ValueError("name must be a tool shown by find_tools, and arguments an object")
+                return Result(call, clip(await self.remote[name](given)))
             if call.name == "bash":
                 command = args.get("command")
                 if not isinstance(command, str) or not command.strip():
@@ -124,12 +166,13 @@ class Toolbox:
                 return Result(call, f"edited {path}")
             if call.name == "view_image":
                 path = self._path(args.get("path"))
-                mime = IMAGES.get(posixpath.splitext(path)[1].lower())
-                if not mime:
+                if posixpath.splitext(path)[1].lower() not in IMAGES:
                     raise ValueError("only PNG, JPEG and WebP files can be viewed")
                 data = await self.session.read_file(path)
                 if len(data) > 6_000_000:
                     raise ValueError("the image is over 6 MB: crop it or lower its resolution")
+                if not (mime := image_type(data)):
+                    raise ValueError("the content is not a complete PNG, JPEG or WebP image")
                 return Result(call, f"{path}, {len(data)} bytes", data, mime)
             if call.name == "set_outputs":
                 paths = args.get("paths")

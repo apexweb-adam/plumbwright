@@ -1,14 +1,16 @@
+import asyncio
 import csv
 import json
 import math
 import platform
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from bench import heldout, tasks
+from bench import heldout, run, tasks
 
 SANDBOX = Path(__file__).parent.parent / "bench/sandbox.py"
 
@@ -18,6 +20,12 @@ def write_csv(path, rows):
         writer = csv.DictWriter(handle, list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
+
+
+def table(columns, rows):
+    """Rows with the given columns in this order, short rows filled up."""
+    names = [c.strip() for c in columns.split(",")]
+    return [dict(zip(names, [*row, *["x"] * len(names)])) for row in rows]
 
 
 def solve(root, name):
@@ -33,6 +41,9 @@ def solve(root, name):
         "floor-beams": [(d + (" Rev2" if d == "SDC-9" else ""), c, v) for d, c, v in heldout.REQUIRED],
     }[name]
     write_csv(out / "constraint_register.csv", [{"document": d, "clause": c, "requirement": "r", "value": v, "unit": ""} for d, c, v in rows])
+    for path in tasks.TASKS[name].outputs:
+        if path.endswith(".md"):
+            (root / path).write_text("The governing check and what follows from it. " * 10)
     if name == "retaining-walls":
         (out / "wall_check.json").write_text(json.dumps({"walls": {w: tasks.wall_truth(w) for w in tasks.WALLS}}))
     elif name == "pump-selection":
@@ -41,11 +52,11 @@ def solve(root, name):
         (out / "selection.json").write_text(json.dumps(truth))
         write_csv(out / "comparison.csv", [{"model": p[0], "status": "REJECTED" if p[0] in rejected else "ACCEPTED", "reason": "x"} for p in tasks.PUMPS])
     elif name == "feeder-sizing":
-        write_csv(out / "feeder_sizing.csv", [dict(zip(("tag", "size", "corrected_ampacity_a", "voltage_drop_pct"), (f[0], *tasks.feeder_truth(f)))) for f in tasks.FEEDERS])
+        write_csv(out / "feeder_sizing.csv", table(tasks.TASKS[name].columns["output/feeder_sizing.csv"], [(f[0], *tasks.feeder_truth(f)) for f in tasks.FEEDERS]))
     elif name == "floor-beams":
-        write_csv(out / "beam_selection.csv", [dict(zip(("tag", "section", "bending_utilisation", "live_deflection_in"), (b[0], *heldout.beam_truth(b)))) for b in heldout.BEAMS])
+        write_csv(out / "beam_selection.csv", table(tasks.TASKS[name].columns["output/beam_selection.csv"], [(b[0], *heldout.beam_truth(b)) for b in heldout.BEAMS]))
     else:
-        write_csv(out / "density_review.csv", [dict(zip(("test", "dry_density_pcf", "compaction_pct", "result"), (t[0], *tasks.fill_truth(t)))) for t in tasks.DENSITY_TESTS])
+        write_csv(out / "density_review.csv", table("test, dry_density_pcf, compaction_pct, result, moisture_deviation_pct", [(t[0], *tasks.fill_truth(t)) for t in tasks.DENSITY_TESTS]))
 
 
 @pytest.mark.parametrize("name", tasks.TASKS)
@@ -73,6 +84,49 @@ def test_a_forgotten_requirement_or_a_dead_source_costs_the_hard_part(tmp_path, 
     assert "register-no-superseded-source" in {c.name for c in task.grade(tmp_path) if not c.met}
 
 
+@pytest.mark.parametrize("name", tasks.TASKS)
+def test_a_missing_memo_or_column_costs_points(tmp_path, name):
+    task = tasks.TASKS[name]
+    tasks.write_inputs(task, tmp_path)
+    solve(tmp_path, name)
+    register = tmp_path / "output/constraint_register.csv"
+    whole = register.read_text()
+    register.write_text(whole.replace("requirement", "note", 1))
+    assert {c.name for c in task.grade(tmp_path) if not c.met} == {"all-columns-present"}
+    register.write_text(whole)
+    memo = next(tmp_path / p for p in task.outputs if p.endswith(".md"))
+    memo.write_text("See the table.")
+    assert tasks.score(task.grade(tmp_path)) < 0.4
+    memo.unlink()
+    assert tasks.score(task.grade(tmp_path)) < 0.4
+
+
+def test_register_numbers_are_compared_whole_and_with_their_sign(tmp_path):
+    path = tmp_path / "r.csv"
+    clauses = {"DC-1": {"1": "Not above 125 psf, or 0.40 of 1,200 kN/m3 per ASTM D1557.", "2": "At least 300 psi."}}
+
+    def grade(*rows):
+        path.write_text("document,clause,requirement,value,unit\n" + "".join(f"DC-1,{c},r,{v},\n" for c, v in rows))
+        return {c.name: c.met for c in tasks.grade_register(path, [("DC-1", "1", "125"), ("DC-1", "2", "300")], clauses)}
+
+    assert grade(("1", "125"), ("2", "300"))["register-complete"] and grade(("1", "125 and .4"), ("2", "300 psi"))["register-complete"]
+    for wrong in ("2", "12", "-125", "1557", "3", "25"):
+        assert not grade(("1", wrong), ("2", "300"))["register-complete"], wrong
+    assert not grade(("1", "125"), ("2", "-300"))["register-complete"]
+
+
+def test_configurations_do_not_depend_on_the_environment():
+    names = {frozenset(c) for c in run.CONFIGS.values()}
+    used = set(re.findall(r'flag\("(PW_\w+)"', (Path(run.__file__).parent.parent / "harness.py").read_text()))
+    assert names == {frozenset(used)}
+
+
+def test_a_capped_run_needs_a_price(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["run", "--model", "gemma-4-26b", "--venv", "v", "--work", "w"])
+    with pytest.raises(SystemExit, match="no price is known"):
+        asyncio.run(run.main())
+
+
 def test_the_traps_change_the_answer():
     """Each superseded or overridden value would give another result, otherwise it tests nothing."""
     verdicts = {tasks.wall_truth(w)["verdict"] for w in tasks.WALLS}
@@ -89,20 +143,20 @@ def test_the_sandbox_keeps_commands_in_their_folder(tmp_path):
     root.mkdir()
     secret.write_text("s3cret")
 
-    def run(command):
+    def shell(command):
         done = subprocess.run([sys.executable, "-I", str(SANDBOX), str(root), "--", command], capture_output=True, text=True, timeout=30, check=False,
                               env={"PATH": "/usr/bin:/bin", "GEMINI_API_KEY": "k3y"})
         return done.returncode, done.stdout + done.stderr
 
-    code, text = run("echo hi > a.txt && cat a.txt")
+    code, text = shell("echo hi > a.txt && cat a.txt")
     if "landlock failed" in text:
         pytest.skip("this kernel has no Landlock")
     assert (code, text.strip()) == (0, "hi")
-    assert "s3cret" not in run(f"cat {secret}; ls {tmp_path}")[1]
-    assert run(f"echo x > {tmp_path}/new.txt")[0] != 0 and not (tmp_path / "new.txt").exists()
-    assert "k3y" not in run("env")[1]
-    assert "Operation not permitted" in run("python3 -c 'import socket; socket.socket()'")[1]
-    assert run("kill -0 1")[0] != 0
+    assert "s3cret" not in shell(f"cat {secret}; ls {tmp_path}")[1]
+    assert shell(f"echo x > {tmp_path}/new.txt")[0] != 0 and not (tmp_path / "new.txt").exists()
+    assert "k3y" not in shell("env")[1]
+    assert "Operation not permitted" in shell("python3 -c 'import socket; socket.socket()'")[1]
+    assert shell("kill -0 1")[0] != 0
 
 
 def test_every_beam_requirement_decides_at_least_one_beam():

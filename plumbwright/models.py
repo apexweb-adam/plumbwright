@@ -19,11 +19,14 @@ from typing import Any
 import httpx
 
 # US dollars per million tokens: input, output, cached input. Published list prices, read on 2026-12-27.
+# Claude's surcharge for writing to the cache (1.25 times the input price) is not counted, so its cost here is a little low.
 PRICES = {
     "gemini-4-neon": (3.00, 15.00, 0.15),
     "gemini-4-hydrogen": (1.50, 7.50, 0.075),
     "gemini-helium": (1.50, 7.50, 0.075),
     "gemini-3.8-flash": (0.75, 3.75, 0.075),
+    "gemini-4-argon": (4.00, 20.00, 0.20),
+    "claude-opus-5-5": (4.00, 20.00, 0.20),
 }
 MAX_OUTPUT = 32_000
 ATTEMPTS = 7
@@ -81,6 +84,14 @@ class Reply:
 
 class ModelError(RuntimeError):
     """The model API refused the request, or kept failing."""
+
+
+class Rejected(ModelError):
+    """The API will never accept this request as it is: sending it again unchanged is a waste."""
+
+    def __init__(self, status: int, text: str):
+        super().__init__(f"HTTP {status}: {text}")
+        self.status = status
 
 
 class ContextOverflow(ModelError):
@@ -143,7 +154,7 @@ class Model:
                 if response.status_code in (400, 413) and re.search(r"context|too long|token (?:count|limit)|maximum.{0,20}tokens",
                                                                     text, re.I):
                     raise ContextOverflow(text[:500])
-                raise ModelError(f"HTTP {response.status_code}: {text[:500]}")
+                raise Rejected(response.status_code, text[:500])
             return await self.read(self._events(response))
 
     async def ask(self, system: str, turns: list[Turn], tools: list[dict[str, Any]], budget: float | None = None) -> Reply:

@@ -21,7 +21,7 @@
    "band": "no file delivered",
    "files": 0,
    "steps": 73,
-   "first_deliverable_step": null,
+   "first_mention_step": null,
    "blocking": [],
    "notes": []
   },
@@ -31,7 +31,7 @@
    "band": "no file delivered",
    "files": 0,
    "steps": 22,
-   "first_deliverable_step": null,
+   "first_mention_step": null,
    "blocking": [],
    "notes": []
   },
@@ -41,7 +41,7 @@
    "band": "file delivered, scored 0",
    "files": 1,
    "steps": 124,
-   "first_deliverable_step": 4,
+   "first_mention_step": 4,
    "blocking": [],
    "notes": []
   },
@@ -51,7 +51,7 @@
    "band": "file delivered, scored 0",
    "files": 1,
    "steps": 160,
-   "first_deliverable_step": 3,
+   "first_mention_step": 3,
    "blocking": [],
    "notes": []
   },
@@ -61,7 +61,7 @@
    "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 54,
-   "first_deliverable_step": 39,
+   "first_mention_step": 39,
    "blocking": [],
    "notes": []
   },
@@ -71,7 +71,7 @@
    "band": "scored above 0, up to 0.4",
    "files": 3,
    "steps": 91,
-   "first_deliverable_step": 67,
+   "first_mention_step": 67,
    "blocking": [],
    "notes": []
   },
@@ -81,7 +81,7 @@
    "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 97,
-   "first_deliverable_step": 65,
+   "first_mention_step": 65,
    "blocking": [],
    "notes": []
   },
@@ -91,7 +91,7 @@
    "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 125,
-   "first_deliverable_step": 77,
+   "first_mention_step": 77,
    "blocking": [],
    "notes": [
     "unfinished text: to be completed, xxxx"
@@ -103,7 +103,7 @@
    "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 111,
-   "first_deliverable_step": 45,
+   "first_mention_step": 45,
    "blocking": [],
    "notes": []
   },
@@ -113,7 +113,7 @@
    "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 94,
-   "first_deliverable_step": 3,
+   "first_mention_step": 3,
    "blocking": [],
    "notes": []
   },
@@ -123,7 +123,7 @@
    "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 137,
-   "first_deliverable_step": 56,
+   "first_mention_step": 56,
    "blocking": [],
    "notes": [
     "unfinished text: to be completed"
@@ -135,7 +135,7 @@
    "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 90,
-   "first_deliverable_step": 24,
+   "first_mention_step": 24,
    "blocking": [],
    "notes": [
     "383 formulas have no stored result and read as empty until recalculated: recalculate and save, unless the instructions accept bare formulas"
@@ -147,7 +147,7 @@
    "band": "scored above 0, up to 0.4",
    "files": 1,
    "steps": 151,
-   "first_deliverable_step": 117,
+   "first_mention_step": 117,
    "blocking": [],
    "notes": []
   },
@@ -157,7 +157,7 @@
    "band": "partial (0.4 to 0.9)",
    "files": 1,
    "steps": 111,
-   "first_deliverable_step": 54,
+   "first_mention_step": 54,
    "blocking": [],
    "notes": []
   },
@@ -167,7 +167,7 @@
    "band": "partial (0.4 to 0.9)",
    "files": 3,
    "steps": 69,
-   "first_deliverable_step": 4,
+   "first_mention_step": 4,
    "blocking": [],
    "notes": []
   },
@@ -177,7 +177,7 @@
    "band": "partial (0.4 to 0.9)",
    "files": 2,
    "steps": 66,
-   "first_deliverable_step": 6,
+   "first_mention_step": 6,
    "blocking": [],
    "notes": [
     "unfinished text: to be determined"
@@ -189,7 +189,7 @@
    "band": "partial (0.4 to 0.9)",
    "files": 1,
    "steps": 41,
-   "first_deliverable_step": 25,
+   "first_mention_step": 25,
    "blocking": [],
    "notes": []
   },
@@ -199,7 +199,7 @@
    "band": "partial (0.4 to 0.9)",
    "files": 1,
    "steps": 39,
-   "first_deliverable_step": 26,
+   "first_mention_step": 26,
    "blocking": [],
    "notes": []
   },
@@ -209,7 +209,7 @@
    "band": "partial (0.4 to 0.9)",
    "files": 1,
    "steps": 68,
-   "first_deliverable_step": 46,
+   "first_mention_step": 46,
    "blocking": [],
    "notes": []
   },
@@ -219,7 +219,7 @@
    "band": "partial (0.4 to 0.9)",
    "files": 2,
    "steps": 65,
-   "first_deliverable_step": 4,
+   "first_mention_step": 4,
    "blocking": [],
    "notes": []
   },
@@ -229,7 +229,7 @@
    "band": "partial (0.4 to 0.9)",
    "files": 3,
    "steps": 58,
-   "first_deliverable_step": 5,
+   "first_mention_step": 5,
    "blocking": [],
    "notes": [
     "unfinished text: to be determined"
@@ -241,7 +241,7 @@
    "band": "partial (0.4 to 0.9)",
    "files": 1,
    "steps": 115,
-   "first_deliverable_step": 90,
+   "first_mention_step": 90,
    "blocking": [],
    "notes": []
   },
@@ -251,7 +251,7 @@
    "band": "partial (0.4 to 0.9)",
    "files": 1,
    "steps": 81,
-   "first_deliverable_step": 19,
+   "first_mention_step": 19,
    "blocking": [],
    "notes": []
   },
@@ -261,7 +261,7 @@
    "band": "partial (0.4 to 0.9)",
    "files": 1,
    "steps": 65,
-   "first_deliverable_step": 46,
+   "first_mention_step": 46,
    "blocking": [],
    "notes": []
   },
@@ -271,7 +271,7 @@
    "band": "partial (0.4 to 0.9)",
    "files": 1,
    "steps": 60,
-   "first_deliverable_step": 44,
+   "first_mention_step": 44,
    "blocking": [],
    "notes": []
   },
@@ -281,7 +281,7 @@
    "band": "nearly full (over 0.9)",
    "files": 1,
    "steps": 76,
-   "first_deliverable_step": 50,
+   "first_mention_step": 50,
    "blocking": [],
    "notes": []
   },
@@ -291,7 +291,7 @@
    "band": "nearly full (over 0.9)",
    "files": 3,
    "steps": 90,
-   "first_deliverable_step": 68,
+   "first_mention_step": 68,
    "blocking": [],
    "notes": []
   },
@@ -301,7 +301,7 @@
    "band": "nearly full (over 0.9)",
    "files": 3,
    "steps": 69,
-   "first_deliverable_step": 57,
+   "first_mention_step": 57,
    "blocking": [],
    "notes": []
   },
@@ -311,7 +311,7 @@
    "band": "nearly full (over 0.9)",
    "files": 1,
    "steps": 39,
-   "first_deliverable_step": 6,
+   "first_mention_step": 6,
    "blocking": [],
    "notes": []
   }

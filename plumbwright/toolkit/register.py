@@ -1,0 +1,273 @@
+"""Checks that every row of a requirements register can be traced to the clause it cites."""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from functools import lru_cache
+from typing import NamedTuple
+
+from . import docs, units
+
+MAX_CLAUSES, MAX_NUMBERS = 3, 8
+NUMBER = re.compile(r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?|(?<![\w.])\.\d+")
+# Codes, dates and revision marks carry digits that are names, not values.
+NAMES = re.compile(r"\b(?=[\w./-]*[A-Za-z])(?=[\w./-]*\d)[A-Za-z][\w./-]*\b|\b\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\b"
+                   r"|\b\d+\s+CFR\b|\b(?:Rev(?:ision)?|Section|Table|Note|Item|Clause|cl|Chapter|Fig(?:ure)?)\.?\s*[\w.-]+", re.I)
+COLUMNS = {
+    "document": ("document", "basis_doc", "source_document", "source", "doc"),
+    "clause": ("clause", "basis_clause", "section", "reference"),
+    "value": ("value", "threshold_value", "threshold", "limit"),
+    "unit": ("unit", "units", "uom"),
+    "requirement": ("requirement", "description", "parameter", "family"),
+}
+WORD = re.compile(r"[a-z0-9]+")
+COMMON = {"the", "of", "and", "for", "rev", "revision", "pdf", "docx", "xlsx", "md", "txt", "a", "to", "in", "project", "library"}
+
+
+class Finding(NamedTuple):
+    row: int
+    code: str
+    message: str
+    blocking: bool
+
+
+class Report(NamedTuple):
+    rows: int
+    traced: int
+    findings: tuple[Finding, ...]
+    uncited: tuple[tuple[str, str, str], ...] = ()  # Document, clause and text of requirements no row cites.
+
+    @property
+    def precision(self) -> float:
+        return self.traced / self.rows if self.rows else 0.0
+
+
+def columns(header: list[str]) -> dict[str, int]:
+    names = [re.sub(r"\W+", "_", cell.strip().lower()).strip("_") for cell in header]
+    found = {}
+    for field, options in COLUMNS.items():
+        index = next((names.index(option) for option in options if option in names), None)
+        if index is not None:
+            found[field] = index
+    return found
+
+
+def numbers(text: str) -> list[float]:
+    return [float(m.group().replace(",", "")) for m in NUMBER.finditer(NAMES.sub(" ", text))]
+
+
+@lru_cache(maxsize=4096)
+def _number_spans(text: str) -> tuple[tuple[float, int], ...]:
+    text = re.sub(r"(?<=\d)(?=[A-Za-z%°])", " ", text)
+    return tuple((float(m.group().replace(",", "")), m.end()) for m in NUMBER.finditer(text))
+
+
+def same(a: float, b: float) -> bool:
+    return abs(a - b) <= 1e-9 * max(abs(a), abs(b), 1e-12)
+
+
+def contains(text: str, value: float) -> bool:
+    return any(same(abs(value), abs(n)) or same(abs(value) * 100, abs(n)) or same(abs(value), abs(n) * 100)
+               for n, _ in _number_spans(text))
+
+
+UNIT_AFTER = re.compile(r"\s*([A-Za-z°%µ][A-Za-z°%µ²³]*(?:[·*/^-][A-Za-z²³0-9]+)*)")
+
+
+def units_after(text: str, value: float) -> list[tuple[str, units.Quantity]]:
+    """The units that follow each occurrence of `value`; words that are not units are dropped."""
+    spaced = re.sub(r"(?<=\d)(?=[A-Za-z%°])", " ", text)
+    found = []
+    for number, end in _number_spans(text):
+        if same(abs(number), abs(value)) and (match := UNIT_AFTER.match(spaced, end)):
+            quantity = units.parse_unit(match[1])
+            if quantity is not None:
+                found.append((match[1], quantity))
+    return found
+
+
+def clause_labels(cell: str) -> list[str]:
+    """Clause numbers named in a register cell: `Section 3.2; Notes 4.1 and 4.2` gives three."""
+    cell = re.split(r":\s", cell, maxsplit=1)[0]
+    cell = re.sub(r"\b\d+\s+CFR\b", " ", cell)
+    labels = []
+    for match in re.finditer(rf"(?P<table>table\s+)?(?<![\w.])(?P<label>{docs.LABEL})(?![\w])", cell, re.I):
+        label = match["label"].rstrip(".")
+        labels.append(f"table {label}" if match["table"] else label)
+    return list(dict.fromkeys(labels))
+
+
+def find_sections(document: docs.Document, label: str) -> list[docs.Section]:
+    wanted = label.lower()
+    exact = [s for s in document.sections if s.label.lower() == wanted]
+    if exact:
+        return exact
+    bare = wanted.removeprefix("table ")
+    # A lettered part, "3.2(b)" or "C4", may only be printed inside the text of its parent.
+    parent = re.sub(r"(?:\([a-z0-9]+\)|[a-z])$", "", bare)
+    if parent and parent != bare:
+        return find_sections(document, parent)
+    pattern = re.compile(rf"(?<![\w.]){re.escape(bare)}(?![\w]|\.\d)", re.I)
+    lines = document.text.splitlines()
+    return [docs.Section(label, "", "\n".join(lines[max(0, i - 1): i + 12])) for i, line in enumerate(lines) if pattern.search(line)]
+
+
+class Library:
+    """The project documents, looked up by the loose names people write in registers."""
+
+    def __init__(self, documents: list[docs.Document]):
+        self.documents = documents
+        self._paths = [self._tokens(d.path) for d in documents]
+        self._words = [path | self._tokens(d.text[:400]) for d, path in zip(documents, self._paths)]
+        seen = Counter(word for words in self._words for word in words)
+        self._weight = {word: 1.0 / count for word, count in seen.items()}
+
+    @staticmethod
+    def _tokens(text: str) -> set[str]:
+        """Words of a title; `Rev 2`, `Rev2` and `Revision 2` all give the one token `rev2`."""
+        text = re.sub(r"[_/]", " ", text.lower())
+        text = re.sub(r"\brev(?:ision|\.)?[\s-]*(\d{1,2}|[a-z])(?![a-z0-9])", r" rev\1 ", text)
+        return {w for w in WORD.findall(text) if w not in COMMON}
+
+    def resolve(self, name: str) -> docs.Document | None:
+        """The document that shares the most distinctive words with `name`, or None when the match is weak."""
+        cleaned = name.strip().lower()
+        for document in self.documents:
+            path = document.path.lower()
+            if cleaned and (cleaned == path or path.endswith("/" + cleaned)):
+                return document
+        # What follows a bracket is a remark: "Spec 23 25 16 (March 2023)".
+        wanted = self._tokens(re.sub(r"\([^)]*\)", " ", name)) or self._tokens(name)
+        revision = {w for w in wanted if re.fullmatch(r"rev(\d{1,2}|[a-z])", w)}
+        ranked = []
+        for document, words, path_words in zip(self.documents, self._words, self._paths):
+            hits = wanted & words
+            share = len(hits) / len(wanted) if wanted else 0
+            own = {w for w in path_words if re.fullmatch(r"rev(\d{1,2}|[a-z])", w)}
+            if revision and own and not revision & own:
+                share *= 0.6  # Another revision of the document that was named.
+            score = share * sum(self._weight[w] * (2 if w in path_words else 1) for w in hits)
+            ranked.append((score * (0.9 if document.stale else 1), share, document))
+        if not ranked:
+            return None
+        _, share, best = max(ranked, key=lambda item: item[0])
+        return best if share >= 0.5 else None
+
+
+def check_row(number: int, cells: dict[str, str], library: Library) -> list[Finding]:
+    def fault(code: str, message: str, blocking: bool = True) -> Finding:
+        return Finding(number, code, message, blocking)
+
+    name, clause = cells.get("document", "").strip(), cells.get("clause", "").strip()
+    value, unit = cells.get("value", "").strip(), cells.get("unit", "").strip()
+    if not name or not clause:
+        return [fault("no-source", "the row names no document or no clause")]
+    document = library.resolve(name)
+    if document is None:
+        return [fault("unknown-document", f"no project document matches {name[:80]!r}")]
+    findings = []
+    if document.stale:
+        findings.append(fault("superseded", f"{document.path} is not a live document: {document.stale}"))
+    labels = clause_labels(clause)
+    if len(labels) > MAX_CLAUSES:
+        findings.append(fault("too-many-clauses", f"{len(labels)} clauses in one row, the limit is {MAX_CLAUSES}: split it"))
+    sections = []
+    if len(document.sections) < 3:  # Spreadsheets and drawings have no clause numbers: the whole file is the source.
+        sections, labels = [docs.Section(document.path, "", document.text)], []
+    for label in labels:
+        hits = find_sections(document, label)
+        if not hits:
+            findings.append(fault("unknown-clause", f"clause {label} is not in {document.path}"))
+        sections.extend(hits)
+    claimed = numbers(value)
+    if len(claimed) > MAX_NUMBERS:
+        findings.append(fault("too-many-numbers", f"{len(claimed)} numbers in one row, the limit is {MAX_NUMBERS}: split it"))
+    if not sections:
+        if not labels and claimed and not any(contains(document.text, n) for n in claimed):
+            findings.append(fault("number-not-in-document", f"none of the numbers in {value[:60]!r} is in {document.path}"))
+        return findings
+    cited = "\n".join(s.text for s in sections)
+    for n in claimed:
+        if contains(cited, n):
+            findings.extend(_unit_findings(fault, cited, n, value, unit, claimed))
+            continue
+        elsewhere = [s.label for s in document.sections if contains(s.text, n)]
+        if elsewhere:
+            narrow = [e for e in elsewhere if not any(docs.is_child(o, e) for o in elsewhere)]
+            where = ", ".join(list(dict.fromkeys(narrow))[:3])
+            findings.append(fault("number-in-other-clause", f"{n:g} is not in clause {', '.join(labels)}; it is in {where}"))
+        elif contains(document.text, n):
+            findings.append(fault("number-in-other-clause", f"{n:g} is in {document.path} but not in clause {', '.join(labels)}"))
+        else:
+            findings.append(fault("number-not-in-document", f"{n:g} is not in {document.path}: cite the stated value, "
+                                                             "not your computed result"))
+    return findings
+
+
+def _unit_findings(fault, cited: str, n: float, value: str, unit: str, claimed: list[float]) -> list[Finding]:
+    """Compares the unit the row gives a number with the unit printed after that number in the clause."""
+    stated = units_after(value, n) or ([(unit, q)] if len(claimed) == 1 and (q := units.parse_unit(unit)) else [])
+    printed = units_after(cited, n)
+    if not stated or not printed:
+        return []
+    token, mine = stated[0]
+    if any(mine.dim == theirs.dim and abs(mine.si / theirs.si - 1) < 1e-3 for _, theirs in printed):
+        return []
+    seen = ", ".join(dict.fromkeys(t for t, _ in printed))
+    return [fault("unit-mismatch", f"{n:g} {token} in the row, {n:g} {seen} in the clause")]
+
+
+REQUIRES = re.compile(r"\b(?:shall|must|is required|are required|not (?:be )?(?:exceed|less|more|louder|greater)|at least|no more than|minimum|maximum|"
+                      r"is replaced|instead of|tightened|not accepted|not permitted)\b", re.I)
+MANY = 120  # A code or a handbook has more requirements than a project uses: only shorter documents are listed.
+
+
+def uncited(library: Library, cited: set[tuple[str, str]]) -> tuple[tuple[str, str, str], ...]:
+    """Clauses of live project documents that state a requirement and that no register row cites.
+
+    A requirement can be satisfied in the design and still be missing from the register.
+    """
+    missing = []
+    for document in library.documents:
+        if document.stale:
+            continue
+        labels = {label for path, label in cited if path == document.path}
+        rules = []
+        for section in document.sections:
+            if any(docs.is_child(s.label, section.label) for s in document.sections):
+                own = section.text.splitlines()[0] if section.text else ""  # The children speak for themselves.
+            else:
+                own = section.text
+            if REQUIRES.search(own):
+                rules.append((section.label, " ".join(own.split())[:220]))
+        if len(rules) <= MANY:
+            missing += [(document.path, label, text) for label, text in rules
+                        if not any(label.lower() == c or docs.is_child(label.lower(), c) or docs.is_child(c, label.lower()) for c in labels)]
+    return tuple(missing)
+
+
+def check(table: list[list[str]], library: Library) -> Report:
+    header_at = next((i for i, row in enumerate(table[:12]) if {"document", "clause"} <= columns(row).keys()), None)
+    if header_at is None:
+        return Report(0, 0, (Finding(0, "no-header", "no header row with a document and a clause column", True),))
+    index = columns(table[header_at])
+    findings: list[Finding] = []
+    seen: dict[tuple[str, ...], int] = {}
+    cited: set[tuple[str, str]] = set()
+    total = bad = 0
+    for number, row in enumerate(table[header_at + 1:], start=header_at + 2):
+        if not any(cell.strip() for cell in row):
+            continue
+        total += 1
+        cells = {field: row[at] if at < len(row) else "" for field, at in index.items()}
+        found = check_row(number, cells, library)
+        key = tuple(cells.get(k, "").strip().lower() for k in ("document", "clause", "value", "requirement"))
+        if key in seen:
+            found.append(Finding(number, "duplicate", f"repeats row {seen[key]}", False))
+        seen.setdefault(key, number)
+        if source := library.resolve(cells.get("document", "")):
+            cited |= {(source.path, label.lower()) for label in clause_labels(cells.get("clause", ""))}
+        bad += any(f.blocking for f in found)
+        findings.extend(found)
+    return Report(total, total - bad, tuple(findings), uncited(library, cited))

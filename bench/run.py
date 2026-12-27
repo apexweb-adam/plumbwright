@@ -1,0 +1,167 @@
+"""Runs the harness on the benchmark tasks, in the local sandbox, and records what it did.
+
+    python -m bench.run --model gemini-helium --task pump-selection --config full --repeat 1
+
+The model key comes from the environment (GEMINI_API_KEY and so on) and never enters the sandbox. Results go to
+`bench/results/runs.jsonl`; spending is checked against `--cap` before every run.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+
+from plumbwright import models  # noqa: E402
+
+RESULTS = HERE / "results"
+CONFIGS = {
+    "full": {},
+    "no-review": {"PW_REVIEW": "0"},
+    "bare": {"PW_REVIEW": "0", "PW_GATE": "0", "PW_TOOLKIT": "0", "PW_MILESTONES": "0"},
+}
+
+
+class LocalSession:
+    """The part of `taskbridge.Session` that the harness uses, over the local sandbox instead of a WebSocket."""
+
+    def __init__(self, root: Path, instruction: str, seconds: float, venv: str):
+        self.root, self.instruction, self.workdir, self.venv = root, instruction, str(root), venv
+        self.mcp_servers: list = []
+        self.final_message = ""
+        self.end = time.monotonic() + seconds
+        self.start = time.monotonic()
+        self.commands: list[str] = []
+
+    def time_left(self) -> float:
+        return self.end - time.monotonic()
+
+    def _inside(self, path: str) -> Path:
+        full = (self.root / path).resolve()
+        if not full.is_relative_to(self.root):
+            raise ValueError(f"{path} is outside {self.root}")
+        return full
+
+    async def exec(self, command: str, timeout_sec: int = 120) -> dict:
+        self.commands.append(command)
+        process = await asyncio.create_subprocess_exec(
+            sys.executable, "-I", str(HERE / "sandbox.py"), str(self.root), self.venv, "--", command,
+            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, start_new_session=True)
+        try:
+            output, _ = await asyncio.wait_for(process.communicate(), timeout_sec)
+        except TimeoutError:
+            os.killpg(process.pid, 9)  # The group this call started.
+            await process.wait()
+            return {"exit_code": 124, "output": "", "timed_out": True}
+        return {"exit_code": process.returncode, "output": output[:100_000].decode("utf-8", "replace"), "timed_out": False}
+
+    async def read_file(self, path: str) -> bytes:
+        return self._inside(path).read_bytes()
+
+    async def write_file(self, path: str, data: bytes | str, append: bool = False) -> int:
+        target = self._inside(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("ab" if append else "wb") as handle:
+            handle.write(data.encode() if isinstance(data, str) else data)
+        return target.stat().st_size
+
+    async def log(self, text: str) -> None:
+        self._write({"event": text[:500]})
+
+    async def usage(self, model: str, prompt: int, output: int, cached: int) -> None:
+        dollars = models.Usage(prompt, output, cached).cost(model) or 0.0
+        self._write({"prompt": prompt, "output": output, "cached": cached, "dollars": round(dollars, 6)})
+
+    def _write(self, entry: dict) -> None:
+        """Written at once, so a run that is killed still shows what it did and what it cost."""
+        entry = {"s": round(time.monotonic() - self.start), "run": self.root.name, **entry}
+        with (RESULTS / "ledger.jsonl").open("a") as handle:
+            handle.write(json.dumps(entry) + "\n")
+
+
+def spent() -> float:
+    path = RESULTS / "ledger.jsonl"
+    return sum(json.loads(line).get("dollars", 0.0) for line in path.read_text().splitlines()) if path.exists() else 0.0
+
+
+async def one(name: str, config: str, args: argparse.Namespace) -> dict:
+    import harness
+    from bench import tasks
+    from plumbwright import tools
+
+    task = tasks.TASKS[name]
+    root = Path(tempfile.mkdtemp(prefix=f"{name}-", dir=args.work)).resolve()
+    (root / "tmp").mkdir()
+    tasks.write_inputs(task, root)
+    note = f"\nScratch files go to `{root}/tmp`; `/tmp` is not writable here."
+    session = LocalSession(root, task.instruction.format(root=root) + note, args.minutes * 60, args.venv)
+    tools.SCRATCH, tools.PW, tools.SEARCH = f"{root}/tmp", f"{root}/tmp/.pw/pw.pyz", str(root)
+    model = models.from_env()
+    job = harness.Task(session, model)
+    started = time.monotonic()
+    error = ""
+    try:
+        await asyncio.wait_for(job.run(), args.minutes * 60 + 30)
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"[:300]
+    finally:
+        await model.client.aclose()
+    criteria = task.grade(root)
+    usage = job.budget.usage
+    record = {
+        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "task": name, "config": config, "model": model.name,
+        "effort": model.effort or "default", "score": tasks.score(criteria), "met": sum(c.met for c in criteria), "criteria": len(criteria),
+        "missed": [c.name + (" (hard)" if c.hard else "") for c in criteria if not c.met],
+        "minutes": round((time.monotonic() - started) / 60, 2), "model_calls": job.budget.calls, "prompt_tokens": usage.prompt,
+        "cached_tokens": usage.cached, "output_tokens": usage.output, "dollars": round(job.budget.spent, 4), "error": error,
+        "events": [e["event"] for e in job.events if not e["event"].startswith("documents in")],
+        "commands": dict(Counter("pw" if "pw.pyz" in c else "other" for c in session.commands)),
+    }
+    if args.keep:
+        shutil.copytree(root / "output", RESULTS / "outputs" / f"{name}-{config}-{model.name}-{record['at'].replace(':', '')}", dirs_exist_ok=True)
+    shutil.rmtree(root)
+    return record
+
+
+async def main() -> None:
+    from bench import tasks
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--task", action="append", choices=sorted(tasks.TASKS))
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--config", choices=sorted(CONFIGS), default="full")
+    parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("--minutes", type=float, default=30)
+    parser.add_argument("--cap", type=float, default=8.0, help="total US dollars over every recorded run")
+    parser.add_argument("--venv", required=True, help="Python environment the sandboxed commands may use")
+    parser.add_argument("--work", required=True, help="folder for the temporary task folders")
+    parser.add_argument("--keep", action="store_true")
+    args = parser.parse_args()
+    os.environ["MODEL_NAME"] = args.model
+    os.environ.update(CONFIGS[args.config])
+    os.environ.setdefault("PW_MAX_DOLLARS", "1.0")
+    # One process runs one configuration; parallel tasks need their own scratch folder, which the task folder gives.
+    RESULTS.mkdir(exist_ok=True)
+    for _ in range(args.repeat):
+        for name in args.task or list(tasks.TASKS):
+            if spent() >= args.cap:
+                raise SystemExit(f"stopped: ${spent():.2f} spent, the cap is ${args.cap:.2f}")
+            record = await one(name, args.config, args)
+            with (RESULTS / "runs.jsonl").open("a") as handle:
+                handle.write(json.dumps(record) + "\n")
+            print(f"{name} {args.config} {args.model}: {record['score']} {record['met']}/{record['criteria']} ${record['dollars']} "
+                  f"{record['minutes']} min missed={record['missed']} {record['error']}", flush=True)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

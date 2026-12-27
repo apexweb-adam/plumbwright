@@ -1,0 +1,124 @@
+"""Checks that promised deliverables exist, open in their own format and are finished."""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import re
+import zipfile
+from pathlib import Path, PurePosixPath
+from typing import NamedTuple
+
+from . import docs
+
+PLACEHOLDER = re.compile(r"\b(?:TODO|TBD|FIXME|XXX+|lorem ipsum|to be (?:completed|determined|filled in)|"
+                         r"insert (?:value|text|figure|name) here|placeholder)\b", re.I)
+ERROR_CELL = re.compile(r"#(?:REF!|NAME\?|VALUE!|DIV/0!|N/A|NUM!|NULL!)")
+MAGIC = {".pdf": b"%PDF-", ".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".zip": b"PK", ".docx": b"PK", ".xlsx": b"PK",
+         ".pptx": b"PK", ".ifc": b"ISO-10303-21"}
+OFFICE_PART = {".docx": "word/document.xml", ".xlsx": "xl/workbook.xml", ".pptx": "ppt/presentation.xml"}
+MAX_MEMBER = 200_000_000
+
+
+class Defect(NamedTuple):
+    path: str
+    message: str
+    blocking: bool
+
+
+def _placeholders(path: str, text: str) -> list[Defect]:
+    hits = [m.group() for m in PLACEHOLDER.finditer(text)]
+    return [Defect(path, f"unfinished text: {', '.join(dict.fromkeys(hits))[:120]}", False)] if hits else []
+
+
+def _spreadsheet(path: str, data: bytes) -> list[Defect]:
+    sheets = docs.xlsx_sheets(data)
+    cells = [(title, cell) for title, rows in sheets.items() for row in rows for cell in row if cell.strip()]
+    if not cells:
+        return [Defect(path, "the workbook has no values", True)]
+    errors = [f"{title}: {cell}" for title, cell in cells if ERROR_CELL.search(cell)]
+    defects = [Defect(path, f"{len(errors)} error cells, first {errors[0]}", True)] if errors else []
+    stale = sum(cell.startswith("=") for _, cell in cells)
+    if stale:
+        defects.append(Defect(path, f"{stale} formulas have no stored result and read as empty until recalculated: "
+                                    "recalculate and save, unless the instructions accept bare formulas", False))
+    empty = [title for title, rows in sheets.items() if not any(c.strip() for r in rows for c in r)]
+    if empty:
+        defects.append(Defect(path, f"empty sheets: {', '.join(empty)}", False))
+    return defects + _placeholders(path, "\n".join(cell for _, cell in cells))
+
+
+def inspect(path: str, data: bytes, depth: int = 0) -> list[Defect]:
+    """The defects of one deliverable; archives are inspected member by member."""
+    suffix = PurePosixPath(path).suffix.lower()
+    if not data:
+        return [Defect(path, "the file is empty", True)]
+    if (magic := MAGIC.get(suffix)) and not data[:1024].lstrip().startswith(magic):
+        return [Defect(path, f"the content is not {suffix[1:]}", True)]
+    try:
+        if suffix == ".zip":
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                if broken := archive.testzip():
+                    return [Defect(path, f"{broken} is damaged", True)]
+                members = [m for m in archive.infolist() if not m.is_dir()]
+                if not members:
+                    return [Defect(path, "the archive is empty", True)]
+                if sum(m.file_size for m in members) > MAX_MEMBER:
+                    return [Defect(path, "the archive unpacks to more than 200 MB", True)]
+                found = []
+                for member in members:
+                    if member.filename.startswith("/") or ".." in PurePosixPath(member.filename).parts:
+                        found.append(Defect(path, f"unsafe member name {member.filename}", True))
+                    elif depth == 0:
+                        found += inspect(f"{path}/{member.filename}", archive.read(member), depth + 1)
+                return found
+        if suffix in OFFICE_PART:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                if OFFICE_PART[suffix] not in archive.namelist():
+                    return [Defect(path, f"the file has no {OFFICE_PART[suffix]}", True)]
+        if suffix == ".xlsx":
+            return _spreadsheet(path, data)
+        if suffix == ".json":
+            json.loads(data.decode("utf-8-sig"))
+        elif suffix == ".csv":
+            rows = [row for row in csv.reader(io.StringIO(data.decode("utf-8-sig"))) if row]
+            widths = {len(row) for row in rows}
+            if len(rows) < 2:
+                return [Defect(path, "the table has no data rows", True)]
+            if len(widths) > 1:
+                return [Defect(path, f"rows have different lengths: {sorted(widths)[:6]}", True)]
+        elif suffix == ".dxf":
+            if b"ENTITIES" not in data or not data.rstrip().endswith(b"EOF"):
+                return [Defect(path, "the drawing has no ENTITIES section or no EOF marker", True)]
+        elif suffix == ".ifc" and b"END-ISO-10303-21" not in data[-200:]:
+            return [Defect(path, "the model file is cut off", True)]
+        if suffix in docs.READABLE - {".dxf", ".ifc"}:
+            text = docs.to_text(path, data)
+            if not text.strip():
+                return [Defect(path, "the file has no readable text", suffix != ".pdf")]
+            return _placeholders(path, text)
+    except docs.Unreadable as exc:
+        return [Defect(path, f"cannot be checked here: {exc}", "no PDF reader" not in str(exc))]
+    except (ValueError, zipfile.BadZipFile, KeyError, csv.Error, RuntimeError) as exc:
+        return [Defect(path, f"does not open: {type(exc).__name__}: {str(exc)[:160]}", True)]
+    return []
+
+
+def check(root: Path, wanted: list[str]) -> list[Defect]:
+    """Defects of the wanted paths under `root`; a directory stands for every file in it."""
+    defects: list[Defect] = []
+    for name in wanted:
+        path = root / name
+        if path.is_dir():
+            files = [p for p in sorted(path.rglob("*")) if p.is_file() and not p.name.startswith(".")]
+            if not files:
+                defects.append(Defect(name, "the folder has no files", True))
+        elif path.is_file():
+            files = [path]
+        else:
+            defects.append(Defect(name, "the file does not exist", True))
+            continue
+        for file in files:
+            defects += inspect(str(file.relative_to(root)) if file.is_relative_to(root) else str(file), file.read_bytes())
+    return defects

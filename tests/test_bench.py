@@ -1,0 +1,102 @@
+import csv
+import json
+import math
+import platform
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from bench import tasks
+
+SANDBOX = Path(__file__).parent.parent / "bench/sandbox.py"
+
+
+def write_csv(path, rows):
+    with path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def solve(root, name):
+    """Writes the right answers, so the graders are tested from both sides."""
+    out = root / "output"
+    rows = {
+        "retaining-walls": [("SDC-7", "2.1", "1.5"), ("SDC-7", "2.2", "2.0"), ("SDC-7", "2.3", ""), ("GR-114_Geotechnical_Report_Rev1", "4.1", "125"),
+                            ("GR-114_Geotechnical_Report_Rev1", "4.2", "0.50"), ("GR-114_Geotechnical_Report_Rev1", "4.3", "3.5"), ("AD-03", "1.1", "300")],
+        "pump-selection": [("MDC-2 Rev3", "2.5", "5"), ("MDC-2 Rev3", "3.1", "75"), ("MDC-2 Rev3", "3.2", "5"), ("MDC-2 Rev3", "3.3", "90"),
+                           ("MDC-2 Rev3", "3.4", "1800"), ("OL-09", "1", "ductile iron"), ("OL-09", "2", "83"), ("TL-26", "1", "0.118")],
+        "feeder-sizing": [("EDS-4 Rev5", "3.2", "125"), ("EDS-4 Rev5", "3.3", ""), ("EDS-4 Rev5", "3.5", "6"), ("RFI-112", "2", "2"), ("T-2_T-3", "T-2", "0.88")],
+        "fill-acceptance": [("Section_31_23_00_Fill_Rev2", "3.4.1", "95"), ("FD-07", "1", "2"), ("FD-07", "2", "92"), ("LR-58", "1", "127.4"), ("LR-58", "2", "115.2")],
+    }[name]
+    write_csv(out / "constraint_register.csv", [{"document": d, "clause": c, "requirement": "r", "value": v, "unit": ""} for d, c, v in rows])
+    if name == "retaining-walls":
+        (out / "wall_check.json").write_text(json.dumps({"walls": {w: tasks.wall_truth(w) for w in tasks.WALLS}}))
+    elif name == "pump-selection":
+        truth = tasks.pump_truth()
+        rejected = truth.pop("rejected")
+        (out / "selection.json").write_text(json.dumps(truth))
+        write_csv(out / "comparison.csv", [{"model": p[0], "status": "REJECTED" if p[0] in rejected else "ACCEPTED", "reason": "x"} for p in tasks.PUMPS])
+    elif name == "feeder-sizing":
+        write_csv(out / "feeder_sizing.csv", [dict(zip(("tag", "size", "corrected_ampacity_a", "voltage_drop_pct"), (f[0], *tasks.feeder_truth(f)))) for f in tasks.FEEDERS])
+    else:
+        write_csv(out / "density_review.csv", [dict(zip(("test", "dry_density_pcf", "compaction_pct", "result"), (t[0], *tasks.fill_truth(t)))) for t in tasks.DENSITY_TESTS])
+
+
+@pytest.mark.parametrize("name", tasks.TASKS)
+def test_right_answers_score_one_and_nothing_scores_zero(tmp_path, name):
+    task = tasks.TASKS[name]
+    tasks.write_inputs(task, tmp_path)
+    empty = task.grade(tmp_path)
+    assert not any(c.met for c in empty) and tasks.score(empty) == 0
+    solve(tmp_path, name)
+    assert [c.name for c in task.grade(tmp_path) if not c.met] == []
+    assert tasks.score(task.grade(tmp_path)) == 1.0
+
+
+@pytest.mark.parametrize("name", tasks.TASKS)
+def test_a_forgotten_requirement_or_a_dead_source_costs_the_hard_part(tmp_path, name):
+    task = tasks.TASKS[name]
+    tasks.write_inputs(task, tmp_path)
+    solve(tmp_path, name)
+    register = tmp_path / "output/constraint_register.csv"
+    lines = register.read_text().splitlines()
+    register.write_text("\n".join([lines[0], *lines[2:]]))
+    assert {c.name for c in task.grade(tmp_path) if not c.met} == {"register-complete"}
+    dead = next(Path(f).name for f in task.files if any(w in f for w in ("SUPERSEDED", "superseded", "old/", "archive")))
+    register.write_text("\n".join([*lines, f"{dead},3.1,r,,"]))
+    assert "register-no-superseded-source" in {c.name for c in task.grade(tmp_path) if not c.met}
+
+
+def test_the_traps_change_the_answer():
+    """Each superseded or overridden value would give another result, otherwise it tests nothing."""
+    verdicts = {tasks.wall_truth(w)["verdict"] for w in tasks.WALLS}
+    assert verdicts == {"ACCEPT", "REJECT"}
+    assert {tasks.fill_truth(t)[2] for t in tasks.DENSITY_TESTS} == {"PASS", "FAIL"}
+    drops = [tasks.feeder_truth(f)[2] for f in tasks.FEEDERS]
+    assert all(d <= 2 and math.isfinite(d) for d in drops)
+    assert tasks.pump_truth()["selected_model"] == "D-5x4-11"
+
+
+@pytest.mark.skipif(sys.platform != "linux" or platform.machine() != "x86_64", reason="the sandbox is for Linux on x86-64")
+def test_the_sandbox_keeps_commands_in_their_folder(tmp_path):
+    root, secret = tmp_path / "root", tmp_path / "secret.txt"
+    root.mkdir()
+    secret.write_text("s3cret")
+
+    def run(command):
+        done = subprocess.run([sys.executable, "-I", str(SANDBOX), str(root), "--", command], capture_output=True, text=True, timeout=30, check=False,
+                              env={"PATH": "/usr/bin:/bin", "GEMINI_API_KEY": "k3y"})
+        return done.returncode, done.stdout + done.stderr
+
+    code, text = run("echo hi > a.txt && cat a.txt")
+    if "landlock failed" in text:
+        pytest.skip("this kernel has no Landlock")
+    assert (code, text.strip()) == (0, "hi")
+    assert "s3cret" not in run(f"cat {secret}; ls {tmp_path}")[1]
+    assert run(f"echo x > {tmp_path}/new.txt")[0] != 0 and not (tmp_path / "new.txt").exists()
+    assert "k3y" not in run("env")[1]
+    assert "Operation not permitted" in run("python3 -c 'import socket; socket.socket()'")[1]
+    assert run("kill -0 1")[0] != 0

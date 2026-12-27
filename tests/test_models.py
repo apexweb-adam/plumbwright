@@ -174,3 +174,19 @@ def test_a_reply_of_an_unexpected_form_does_not_end_the_task(monkeypatch):
         {"type": "content_block_start", "index": 0, "content_block": {"type": "tool_use", "id": "t", "name": "bash", "input": [1]}},
         {"type": "message_delta", "delta": {"stop_reason": "tool_use"}, "usage": {"output_tokens": 1}}]])
     assert reply.turn.raw[0]["input"] == reply.turn.calls[0].args == {"_unreadable": "[1]"}
+
+
+@pytest.mark.parametrize(("kind", "events"), [
+    ("openai", [{"choices": [{"delta": {"content": "ok"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 100, "completion_tokens": None}}]),
+    ("openai", [{"choices": [{"delta": {"content": "ok"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": "100", "completion_tokens": 1}}]),
+    ("gemini", [{"candidates": [{"content": {"parts": [{"text": "ok"}]}, "finishReason": "STOP"}],
+                 "usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 10, "thoughtsTokenCount": None, "cachedContentTokenCount": None}}])])
+def test_missing_token_counts_are_zero(kind, events):
+    reply = ask(make(kind, events))
+    assert reply.turn.text == "ok" and all(type(n) is int for n in (reply.usage.prompt, reply.usage.output, reply.usage.cached))
+
+
+def test_any_transport_fault_is_retried():
+    assert ask(make("openai", httpx.DecodingError("bad gzip"), RuntimeError("odd"), OPENAI)).turn.text == "Hello"
+    with pytest.raises(models.ModelError):
+        ask(make("openai", *[httpx.DecodingError("bad gzip")] * models.ATTEMPTS))

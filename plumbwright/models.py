@@ -117,6 +117,12 @@ def _object(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {} if value is None else {"_unreadable": str(value)[:500]}
 
 
+def _usage(prompt: Any, *output: Any, cached: Any = 0) -> Usage:
+    """Token counts from an API. Gateways send null for a field they leave out."""
+    whole = [n if type(n) is int and n > 0 else 0 for n in (prompt, cached, *output)]
+    return Usage(whole[0], sum(whole[2:]), min(whole[1], whole[0]))
+
+
 class Model:
     """A model behind one API. Subclasses build the request and read the stream."""
 
@@ -186,7 +192,9 @@ class Model:
                     raise
             except TimeoutError:
                 raise ModelError("the time for this model call ran out") from None
-            except (_Retry, httpx.TransportError) as exc:
+            except ModelError:
+                raise
+            except Exception as exc:  # A broken stream can fail in more ways than can be listed, and none may end the task.
                 reason = str(exc) or type(exc).__name__
                 pause = max(getattr(exc, "after", 0.0), min(60.0, 2.0**attempt) * random.uniform(0.7, 1.3))
                 rest = left()
@@ -229,8 +237,8 @@ class Gemini(Model):
         usage, finish = Usage(), ""
         async for event in events:
             if meta := event.get("usageMetadata"):
-                usage = self.seen = Usage(meta.get("promptTokenCount", 0), meta.get("candidatesTokenCount", 0) + meta.get("thoughtsTokenCount", 0),
-                                          meta.get("cachedContentTokenCount", 0))
+                usage = self.seen = _usage(meta.get("promptTokenCount"), meta.get("candidatesTokenCount"), meta.get("thoughtsTokenCount"),
+                                           cached=meta.get("cachedContentTokenCount"))
             if blocked := (event.get("promptFeedback") or {}).get("blockReason"):
                 raise ModelError(f"the prompt was blocked: {blocked}")
             for candidate in event.get("candidates") or []:
@@ -366,7 +374,7 @@ class OpenAI(Model):
         async for event in events:
             if counts := event.get("usage"):
                 details = counts.get("prompt_tokens_details") or {}
-                usage = self.seen = Usage(counts.get("prompt_tokens", 0), counts.get("completion_tokens", 0), details.get("cached_tokens") or 0)
+                usage = self.seen = _usage(counts.get("prompt_tokens"), counts.get("completion_tokens"), cached=details.get("cached_tokens"))
             for choice in event.get("choices") or []:
                 finish = choice.get("finish_reason") or finish
                 delta = choice.get("delta") or {}

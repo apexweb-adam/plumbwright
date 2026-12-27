@@ -262,6 +262,14 @@ class Agent:
                 if failures >= 3 or (isinstance(exc, Rejected) and not await self._repair(exc)):
                     return False
                 continue
+            except (ArithmeticError, AttributeError, LookupError, TypeError, ValueError) as exc:
+                # A fault in this program. The history may be half written, so it is not used again.
+                failures += 1
+                await self.log(f"internal error: {type(exc).__name__}: {exc}")
+                if failures >= 3:
+                    return False
+                self._restart(digest(self.turns))
+                continue
             silent = 0 if self.calls > before else silent + 1
             if silent >= 4:
                 return False

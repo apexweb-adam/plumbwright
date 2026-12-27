@@ -87,7 +87,12 @@ def documents(trajectory: dict, handed_in: set[str] | frozenset[str] = frozenset
             named = set(re.findall(rf"[\w./-]+\.{SUFFIX}\b", command))
             if len(named) == 1 and len(content) > 300 and "output" not in command and "<<" not in command:
                 put(named.pop(), content)
-    return [docs.make_document(name, text) for name, text in texts.items()]
+    # The same file printed under two paths, as a bare name or as a text copy, is one document with its longest text.
+    merged: dict[str, str] = {}
+    for name in sorted(texts, key=lambda n: (n.startswith("/tmp/"), -n.count("/"))):  # noqa: S108
+        same = next((m for m in merged if stem(m) == stem(name) and (name.startswith("/tmp/") or "/" not in name)), name)  # noqa: S108
+        merged[same] = max(merged.get(same, ""), texts[name], key=len)
+    return [docs.make_document(name, text) for name, text in merged.items()]
 
 
 def find_register(folder: Path) -> list[list[str]]:

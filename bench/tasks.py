@@ -109,28 +109,42 @@ def stated(text: str) -> list[float]:
 def tokens(text: str) -> str:
     """` eds 4 rev5 ` for `EDS-4_Rev 5`, so that names can be compared word by word."""
     number = r"\d+(?:\.\d+)*[a-z]*"  # EDS-4A and Rev 5.1 are not EDS-4 and Rev 5.
-    text = re.sub(rf"rev(?:ision|\.)?[\W_]*({number})", r" rev\1 ", text.lower())
+    revision = rf"(?:{number}|[a-z](?![a-z]))"
+    text = re.sub(rf"(?<![a-z])rev(?:ision|\.)?[\W_]*({revision})", r" rev\1 ", text.lower())
     return " " + " ".join(re.findall(rf"rev{number}|[a-z]+|{number}", text)) + " "
+
+
+def clause_number(cell: str) -> str:
+    """`3.4` for `Cl. 3.4`, `§3.4`, `Answer 3.4.` and `3.4 Voltage drop`; the whole cell when it is something else."""
+    text = cell.strip().lower()
+    found = re.match(r"(?:[a-z]+\.?\s*|[§#]\s*)?(t-\d+|\d+(?:\.\d+)*)\.?(?=$|[:,;]\s*[a-z]|\s+(?!and\b|to\b)[a-z(])", text)
+    return found[1] if found else text
 
 
 def cited_document(name: str, documents: dict[str, dict[str, str]]) -> str:
     """The key of the document a register row names, "" when there is none, "!old" when it is superseded.
 
-    A key is a number, with the live revision after an @. `EDS-41`, and a revision that does not exist, name no document.
+    A key is a number, with the live revision after an @, or a dead revision and "!old". `EDS-41`, and a revision that does
+    not exist, name no document. Of "AD-05 Addendum to SDC-9 Rev 2" the first number counts, with the revision that follows it.
     """
     said = tokens(name)
-    best = ""
-    for key in documents:
-        plain = key.removesuffix("!old")
-        number, _, revision = plain.partition("@")
-        if not all(tokens(word) in said for word in number.split()):
-            continue
-        if key.endswith("!old"):
-            return "!old"
-        if revision and re.search(r" rev\d", said) and tokens(revision) not in said:
-            continue
-        best = max(best, key, key=len)
-    return best
+    numbers = {re.split(r"[@ !]", key)[0] for key in documents}
+    places = sorted((said.index(tokens(n)), -len(n), n) for n in numbers if tokens(n) in said)
+    if not places:
+        return ""
+    start, _, number = places[0]
+    own = said[start:next((at for at, _, _ in places if at > start), len(said))]
+    keys = [key for key in documents if re.split(r"[@ !]", key)[0] == number]
+    live = next((key for key in keys if not key.endswith("!old")), "")
+    dead = [key.removesuffix("!old").removeprefix(number) for key in keys if key.endswith("!old")]
+    revision = re.search(r" rev(?:\d\S*|[a-z] )", own)
+    first = own[:revision.end()] + " " if revision else own
+    if any(tokens(word) in first for word in dead if word.strip()):
+        return "!old"
+    if not live:
+        return "!old"
+    _, _, current = live.partition("@")
+    return "" if current and revision and tokens(current) not in first else live
 
 
 def grade_register(path: Path, required: list[tuple[str, str, str]], documents: dict[str, dict[str, str]]) -> list[Criterion]:
@@ -150,7 +164,7 @@ def grade_register(path: Path, required: list[tuple[str, str, str]], documents: 
             dead += 1
             continue
         clauses = documents.get(key, {})
-        clause = row.get("clause", "").lower().replace("clause", "").replace("section", "").strip(" .§")
+        clause = clause_number(row.get("clause", ""))
         text = clauses.get(clause)
         values = stated(row.get("value", ""))
         if text is None:

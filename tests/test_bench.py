@@ -120,7 +120,7 @@ def test_register_numbers_are_compared_whole_and_with_their_sign(tmp_path):
 @pytest.mark.parametrize(("name", "key"), [
     ("EDS-4 Rev5", "EDS-4@Rev5"), ("EDS-4", "EDS-4@Rev5"), ("project/standards/EDS-4_Electrical_Design_Standard_Rev5.md", "EDS-4@Rev5"),
     ("eds4 revision 5", "EDS-4@Rev5"), ("EDS-41 Rev5", ""), ("EDS-4 Rev 4", "!old"), ("EDS-4_Electrical_Design_Standard_Rev_4.md", "!old"),
-    ("EDS-4 Rev 9", ""), ("EDS-4A Rev5", ""), ("EDS-4 Rev5.1", ""), ("EDS-4 Rev5A", ""), ("RFI-112_Response.md", "RFI-112"), ("RFI-1120", ""), ("standard", ""),
+    ("EDS-4 Rev 9", ""), ("EDS-4A Rev5", ""), ("EDS-4 Rev B", ""), ("EDS-4 Rev5.1", ""), ("EDS-4 Rev5A", ""), ("RFI-112_Response.md", "RFI-112"), ("RFI-1120", ""), ("standard", ""),
 ])
 def test_the_grader_knows_a_document_by_its_whole_number(name, key):
     assert tasks.cited_document(name, {"EDS-4@Rev5": {}, "EDS-4 Rev4!old": {}, "RFI-112": {}}) == key
@@ -221,6 +221,8 @@ def test_every_beam_requirement_decides_at_least_one_beam():
 
 @pytest.mark.parametrize(("name", "old", "new"), [
     ("retaining-walls", "middle third", "e <= B/6"), ("pump-selection", "ductile iron", "no cast iron"), ("feeder-sizing", "actual load", "corrected ampacity"),
+    ("floor-beams", "AD-05,1,", "AD-05 Addendum to SDC-9 Rev 2,Item 1,"), ("retaining-walls", "SDC-7,2.1,", "SDC-7 Rev 2 (supersedes Rev 1),Cl. 2.1,"),
+    ("feeder-sizing", "EDS-4 Rev5,3.5,", "EDS-4 Rev5,§3.5 Smallest size,"), ("feeder-sizing", "RFI-112,2,", "RFI-112_Response.md,Answer 2,"),
     ("feeder-sizing", "T-2_T-3,T-2,r,0.88", "T-1_Conductor_Table.csv,T-1,r,115"),
 ])
 def test_the_wording_of_a_registered_requirement_is_not_graded(tmp_path, name, old, new):

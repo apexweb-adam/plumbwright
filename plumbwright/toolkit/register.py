@@ -32,7 +32,7 @@ MIXED = re.compile(r"(?<![\w./])(\d+)[ -]([1357]|1[135])/(2|4|8|16)(?![\w/])")
 DOCUMENT_NUMBER = re.compile(r"\b(?:[A-Za-z]{1,6}[- ]?)?\d+[A-Za-z]?(?:(?:\s+CFR\s+|[-.]| (?!(?:19|20)\d\d\b))\d+)*\b")
 YEAR = re.compile(r"(?:[A-Za-z]{1,6}[- ]?)?(?:19|20)\d\d")
 # "Section 4, issue 2026-1" says where in the document, not which document.
-PLACE = re.compile(r"\b(?:section|issue|sheet|chapter|volume)\s+\d[\w-]*\b(?!\s+\d)", re.I)
+PLACE = re.compile(r"\b(?:section|issue|sheet|chapter|volume)\s+(?!\d+(?:[-_ ]\d+){2})\d[\w-]*\b(?!\s+\d)", re.I)
 
 
 class Finding(NamedTuple):
@@ -132,7 +132,7 @@ KINDS = r"(?:section|sec\.?|clause|cl\.?|article|art\.?|paragraph|para\.?|chapte
 def clause_labels(cell: str) -> list[str]:
     """Clause numbers named in a register cell: `Section 3.2; Notes 4.1 and 4.2` gives three."""
     cell = re.split(r"(?<=\d):\s|(?<=\)):\s", cell, maxsplit=1)[0]
-    cell = re.sub(rf"\b{KINDS}(?=\d)", lambda m: f"{m.group().strip()} ", cell, flags=re.I)  # "cl.3.2"
+    cell = re.sub(rf"\b{KINDS}(?=\d|(?-i:[A-Z])[.-]?\d)", lambda m: f"{m.group().strip()} ", cell, flags=re.I)  # "cl.3.2"
     cell = re.sub(r"\b\d+\s+CFR\b|\b(?:pages?|pp?|pg|sheets?|sht)\b\.?\s*\d+(?:\s*(?:-|to)\s*\d+)?", " ", cell, flags=re.I)
     if re.match(r"\W*(?:[A-Za-z.]+\s+)?\d", cell):
         cell = re.sub(r"\([^()]*\b[A-Z]{2,}[ -]?\d[^()]*\)", " ", cell)  # "7 (ASCE 7-22 Section 12.12)": the clause of another document.
@@ -159,11 +159,11 @@ def find_sections(document: docs.Document, label: str) -> list[docs.Section]:
             return inside
     # A label that is not a heading: named with its kind, or first on its line. "8 mm" is not clause 8.
     # Of "3 Dead loads" the words tell that it is one.
-    alone = r"(?=[.):|]|\s*$|(?-i:\s+(?:[A-Z][a-z]{2,}|[A-Z]+-[A-Z]*\d)))" if bare.isdigit() else ""
+    alone = r"(?=[.):|]|\s*$|(?-i:\s+(?:[A-Z][a-z]{2,}|[A-Z]{4,}|[A-Z]+-[A-Z]*\d)))" if bare.isdigit() else ""
     pattern = re.compile(rf"(?:^[\W_]*{re.escape(bare)}{alone}|{KINDS}{re.escape(bare)})(?!\w|\.\d|\s*%)", re.I)
     lines = document.text.splitlines()
     headings = {s.label.lower() for s in document.sections}
-    following = re.compile(rf"^\W*{int(bare) + 1}[.):]?\s+(?-i:[A-Z][a-z]{{2,}})") if bare.isdigit() else None
+    following = re.compile(rf"^\W*(?:{KINDS})?{int(bare) + 1}[.):]?\s+(?-i:[A-Z][a-z]{{2,}}|[A-Z]{{4,}})", re.I) if bare.isdigit() else None
 
     def window(start: int) -> str:
         """The clause that starts on this line: up to the next heading that is not part of it."""
@@ -243,14 +243,15 @@ class Library:
         parts = re.findall(r"[A-Za-z]+|\d+", number)
         if re.match(r"[A-Za-z]+\s", number) and len(parts) > 1 and not parts[0].isupper():
             parts = parts[1:]  # "Spec 23 25 16": the word before the number is not part of it, and in "DC 2" it is.
-        return re.compile(r"(?<![A-Za-z0-9])" * parts[0].isalpha() + r"(?<!\d)" + r"[\W_]*(?:part[\W_]*)?".join(parts) + r"(?!\d)", re.I)
+        end = r"(?![A-Za-z0-9])" if parts[-1].isalpha() else r"(?!\d)"
+        return re.compile(r"(?<![A-Za-z0-9])" * parts[0].isalpha() + r"(?<!\d)" + r"[\W_]*(?:part[\W_]*)?".join(parts) + end, re.I)
 
     @staticmethod
     def _titled(document: docs.Document, number: str, identity: re.Pattern[str]) -> bool:
         """Whether the number stands alone at an edge of a line at the top, in a file not named after another number of its kind."""
         file = document.path.rsplit("/", 1)[-1]
         prefix = re.match(r"[A-Z]+", number)
-        if prefix and re.match(rf"{prefix.group()}[\W_]*\d", file, re.I):
+        if prefix and re.search(rf"(?<![A-Za-z]){prefix.group()}[\W_]*\d", file, re.I):
             return False
         for line in document.text[:400].splitlines():
             if match := identity.search(line):

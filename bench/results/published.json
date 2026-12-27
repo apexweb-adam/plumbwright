@@ -46,31 +46,31 @@
    "reward": 0.692462,
    "rows": 159,
    "rows_with_document_text": 80,
-   "traced": 29,
+   "traced": 30,
    "codes": {
     "too-many-numbers": 1,
     "number-not-in-document": 55,
-    "number-in-other-clause": 12,
+    "number-in-other-clause": 24,
     "unit-mismatch": 4,
-    "unknown-clause": 26,
+    "unknown-clause": 15,
     "unknown-document": 79
    },
-   "uncited": 42
+   "uncited": 28
   },
   {
    "task": "lv-cable-sizing",
    "reward": 0.906575,
    "rows": 237,
    "rows_with_document_text": 194,
-   "traced": 146,
+   "traced": 165,
    "codes": {
     "unknown-document": 43,
-    "number-not-in-document": 13,
-    "unknown-clause": 30,
-    "number-in-other-clause": 5,
+    "unknown-clause": 10,
+    "number-not-in-document": 15,
+    "number-in-other-clause": 4,
     "superseded": 1
    },
-   "uncited": 19
+   "uncited": 3
   },
   {
    "task": "roof-deck-design",
@@ -118,24 +118,24 @@
  ],
  "seeded": {
   "wrong number": {
-   "tried": 133,
-   "caught": 132
+   "tried": 138,
+   "caught": 138
   },
   "wrong clause": {
-   "tried": 224,
-   "caught": 172
+   "tried": 229,
+   "caught": 180
   },
   "clause that does not exist": {
-   "tried": 393,
-   "caught": 393
+   "tried": 413,
+   "caught": 413
   },
   "wrong unit": {
-   "tried": 83,
-   "caught": 68
+   "tried": 85,
+   "caught": 70
   },
   "superseded document": {
-   "tried": 382,
-   "caught": 382
+   "tried": 401,
+   "caught": 401
   }
  }
 }

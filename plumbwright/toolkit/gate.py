@@ -30,7 +30,7 @@ def _jpeg_closed(data: bytes) -> bool:
     while at + 4 <= len(data) and data[at] == 0xFF:
         if data[at + 1] == 0xDA:
             return b"\xff\xd9" in data[at + 2:]
-        at += 1 if data[at + 1] == 0xFF else 2 + int.from_bytes(data[at + 2:at + 4], "big")
+        at += 1 if data[at + 1] == 0xFF else 2 if data[at + 1] == 1 or 0xD0 <= data[at + 1] <= 0xD7 else 2 + int.from_bytes(data[at + 2:at + 4], "big")
     return False
 
 

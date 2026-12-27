@@ -521,3 +521,31 @@ def test_a_backup_is_not_the_first_mention(tmp_path):
     steps = [{"tool_calls": [{"arguments": {"c": c}}]} for c in ("cp plan.csv.bak x", "cat /output/plan.csv")]
     (folder / "trajectory.json").write_text(json.dumps({"steps": steps}))
     assert failures.main(tmp_path)["tasks"][0]["first_mention_step"] == 2
+
+
+def test_a_fault_inside_the_loop_does_not_end_the_task(world, monkeypatch):  # noqa: F811
+    out = str(world.root / "output/a.csv")
+    task, _, _ = world([[("bash", {"command": "ls"})], *finished(out)], PW_REVIEW="0")
+    real, state = agent.Agent._step, {"left": 1}
+
+    async def step(self):
+        if state["left"]:
+            state["left"] = 0
+            raise TypeError("a fault")
+        return await real(self)
+
+    monkeypatch.setattr(agent.Agent, "_step", step)
+    run(task)
+    assert (world.root / "output/a.csv").exists() and any("internal error" in e["event"] for e in task.events)
+
+
+def test_document_names_of_the_fourth_review():
+    def found(name, path, text="x"):
+        return register.Library([docs.make_document(path, text)]).resolve(name) is not None
+
+    assert not found("Section 31-23-00 Fill", "Section_31_25_00_Fill.md") and found("Section 31-23-00 Fill", "Section_31_23_00_Fill.md")
+    assert not found("EDS-4A", "EDS-4_Analysis.md") and not found("CX-02", "01_CX-01_Plan.pdf", "Milestone   CX-02\n")
+    assert register.clause_labels("cl.A.2") == ["A.2"]
+    for text in ("Chapter 3 Dead loads\nFloor 40 psf.\nChapter 4 Live loads\nFloor 90 psf.\n", "3 DEAD LOADS\nFloor 40 psf.\n4 LIVE LOADS\nFloor 90 psf.\n"):
+        library = register.Library([docs.make_document("loads.txt", text)])
+        assert rows(library, "loads.txt", "3", "40", "psf") == [] and rows(library, "loads.txt", "3", "90", "psf")

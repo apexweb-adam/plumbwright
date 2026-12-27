@@ -60,7 +60,8 @@ def read_json(path: Path) -> dict:
         return {}
 
 
-def grade_register(path: Path, required: list[tuple[str, str, str]], documents: dict[str, dict[str, str]]) -> list[Criterion]:
+def grade_register(path: Path, required: list[tuple[str, str, str]], documents: dict[str, dict[str, str]],
+                   spell: Callable[[str], str] = str) -> list[Criterion]:
     """`required` holds (document key, clause, value); `documents` maps a key to its live clauses, `old` marks dead ones.
 
     Precision counts rows whose document, clause and first number agree with the documents.
@@ -76,7 +77,7 @@ def grade_register(path: Path, required: list[tuple[str, str, str]], documents: 
         clauses = documents.get(key, {})
         clause = row.get("clause", "").lower().replace("clause", "").replace("section", "").strip(" .§")
         text = clauses.get(clause)
-        value = row.get("value", "").replace(",", "")
+        value = spell(row.get("value", "").replace(",", ""))
         if text is None:
             continue
         numbers = [w for w in "".join(c if c.isdigit() or c == "." else " " for c in value).split() if w.strip(".")]

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from bench import tasks
+from bench import heldout, tasks
 
 SANDBOX = Path(__file__).parent.parent / "bench/sandbox.py"
 
@@ -30,6 +30,7 @@ def solve(root, name):
                            ("MDC-2 Rev3", "3.4", "1800"), ("OL-09", "1", "ductile iron"), ("OL-09", "2", "83"), ("TL-26", "1", "0.118")],
         "feeder-sizing": [("EDS-4 Rev5", "3.2", "125"), ("EDS-4 Rev5", "3.3", ""), ("EDS-4 Rev5", "3.5", "6"), ("RFI-112", "2", "2"), ("T-2_T-3", "T-2", "0.88")],
         "fill-acceptance": [("Section_31_23_00_Fill_Rev2", "3.4.1", "95"), ("FD-07", "1", "2"), ("FD-07", "2", "92"), ("LR-58", "1", "127.4"), ("LR-58", "2", "115.2")],
+        "floor-beams": [(d + (" Rev2" if d == "SDC-9" else ""), c, v) for d, c, v in heldout.REQUIRED],
     }[name]
     write_csv(out / "constraint_register.csv", [{"document": d, "clause": c, "requirement": "r", "value": v, "unit": ""} for d, c, v in rows])
     if name == "retaining-walls":
@@ -41,6 +42,8 @@ def solve(root, name):
         write_csv(out / "comparison.csv", [{"model": p[0], "status": "REJECTED" if p[0] in rejected else "ACCEPTED", "reason": "x"} for p in tasks.PUMPS])
     elif name == "feeder-sizing":
         write_csv(out / "feeder_sizing.csv", [dict(zip(("tag", "size", "corrected_ampacity_a", "voltage_drop_pct"), (f[0], *tasks.feeder_truth(f)))) for f in tasks.FEEDERS])
+    elif name == "floor-beams":
+        write_csv(out / "beam_selection.csv", [dict(zip(("tag", "section", "bending_utilisation", "live_deflection_in"), (b[0], *heldout.beam_truth(b)))) for b in heldout.BEAMS])
     else:
         write_csv(out / "density_review.csv", [dict(zip(("test", "dry_density_pcf", "compaction_pct", "result"), (t[0], *tasks.fill_truth(t)))) for t in tasks.DENSITY_TESTS])
 
@@ -100,3 +103,15 @@ def test_the_sandbox_keeps_commands_in_their_folder(tmp_path):
     assert "k3y" not in run("env")[1]
     assert "Operation not permitted" in run("python3 -c 'import socket; socket.socket()'")[1]
     assert run("kill -0 1")[0] != 0
+
+
+def test_every_beam_requirement_decides_at_least_one_beam():
+    """A requirement that never matters would make the task easier than it looks."""
+    decided = set()
+    for beam in heldout.BEAMS:
+        weight = next(s[1] for s in heldout.SECTIONS if s[0] == heldout.beam_truth(beam)[0])
+        for section in heldout.SECTIONS:
+            failed = [k for k, v in heldout.check(beam, section).items() if not k.startswith("_") and v > 1]
+            if section[1] <= weight and len(failed) == 1:
+                decided.add(failed[0])
+    assert {"depth", "vibration", "total deflection"} <= decided

@@ -22,6 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
+from bench import heldout  # noqa: E402, F401  (adds its task to the list)
 from plumbwright import models  # noqa: E402
 
 RESULTS = HERE / "results"

@@ -10,6 +10,7 @@ ignore = ["B905", "S101", "S311", "S603", "S607", "S108", "SIM115", "S314", "S11
 [tool.ruff.lint.per-file-ignores]
 # Task texts and expected answers are kept on one line; the page query is built from constants.
 "tests/*" = ["E501"]
+"bench/figures.py" = ["E501"]
 "bench/tasks.py" = ["E501", "S608"]
 "bench/sandbox.py" = ["S606"]
 

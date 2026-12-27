@@ -12,6 +12,8 @@ import math
 import subprocess
 from pathlib import Path
 
+from bench import summary
+
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "figures"
 INK, SOFT, GRID, BLUE, ORANGE, AQUA, GREY = "#191919", "#666666", "#e4e4e4", "#257de0", "#f47230", "#00b894", "#b4b4b4"
@@ -167,6 +169,39 @@ def frontier() -> None:
     s.save("leaderboard_frontier")
 
 
+def benchmark() -> None:
+    """Each model twice: the bare loop and the full harness, joined by an arrow, with cost across and score up."""
+    found = summary.cells(summary.read())
+    names = [m for m, _ in found]
+    pairs = {m: (found[m, "bare"], found[m, "full"]) for m in dict.fromkeys(names) if {(m, "bare"), (m, "full")} <= found.keys()}
+    s = Svg(1200, 640)
+    s.text(40, 44, "What the checks buy, and what they cost", 22, weight=700)
+    s.text(40, 72, "Mean over five own tasks. Hollow: the same model and loop with every check off. Filled: full harness. These are not PLE scores.", 15, SOFT)
+    x0, x1, y0, y1 = 90, 1120, 560, 110
+    prices = [c["dollars"] for pair in pairs.values() for c in pair if c["dollars"] > 0]
+    low, high = math.log10(min(prices) * 0.7), math.log10(max(prices) * 1.6)
+
+    def at(c: dict) -> tuple[float, float]:
+        return x0 + (math.log10(c["dollars"]) - low) / (high - low) * (x1 - x0), y0 - c["score"] * (y0 - y1)
+
+    for v in (0, 0.2, 0.4, 0.6, 0.8, 1.0):
+        s.line([(x0, y0 - v * (y0 - y1)), (x1, y0 - v * (y0 - y1))])
+        s.text(x0 - 12, y0 - v * (y0 - y1) + 5, f"{v:.1f}", 13, SOFT, "end")
+    for v in (0.02, 0.05, 0.1, 0.2, 0.5, 1, 2):
+        if low < math.log10(v) < high:
+            s.text(x0 + (math.log10(v) - low) / (high - low) * (x1 - x0), y0 + 24, f"${v:g}", 13, SOFT, "middle")
+    s.text((x0 + x1) / 2, y0 + 50, "model cost per task, logarithmic", 13, SOFT, "middle")
+    s.text(40, 98, "score", 13, SOFT)
+    for (model, (bare, full)), color in zip(sorted((m, p) for m, p in pairs.items() if p[0]["dollars"] > 0), (BLUE, ORANGE, AQUA, INK)):
+        s.line([at(bare), at(full)], color, 2)
+        x, y = at(bare)
+        s.add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7" fill="#ffffff" stroke="{color}" stroke-width="2.5"/>')
+        x, y = at(full)
+        s.dot(x, y, color, 8)
+        s.text(x + 14, y + 5, model, 14, weight=700)
+    s.save("benchmark")
+
+
 def cover() -> None:
     s = Svg(1200, 675)
     s.rect(0, 0, 1200, 675, "#10233b")
@@ -181,7 +216,7 @@ def cover() -> None:
         for x, text in ((104, doc), (330, clause), (450, value)):
             s.text(x, y + 35, text, 23, "#ffffff")
         s.text(756, y + 35, "traced" if ok else "0.6 of the score", 21, "#8fd9c0" if ok else "#ffb58c", "end")
-    s.text(880, 390, "0.385", 60, "#ffb58c", weight=700)
+    s.text(880, 390, "0.386", 60, "#ffb58c", weight=700)
     s.text(880, 425, "one row missing", 21, "#cfe0f5")
     s.text(880, 500, "1.000", 60, "#8fd9c0", weight=700)
     s.text(880, 535, "the same files, row added", 21, "#cfe0f5")
@@ -197,6 +232,7 @@ def main() -> None:
     architecture()
     failures()
     frontier()
+    benchmark()
     cover()
     if args.png:
         for path in sorted(OUT.glob("*.svg")):

@@ -124,6 +124,8 @@ class Model:
 
     def __init__(self, name: str, base: str, key: str, effort: str = "", client: httpx.AsyncClient | None = None):
         self.name, self.base, self.key, self.effort = name, base.rstrip("/"), key, effort
+        self.seen = Usage()  # What the running attempt has reported.
+        self.lost = Usage()  # Tokens of attempts that gave no reply. They are billed all the same.
         # A reasoning model can stay silent for many minutes before its first token.
         self.client = client or httpx.AsyncClient(timeout=httpx.Timeout(1500, connect=30))
 
@@ -159,7 +161,11 @@ class Model:
                                                                     text, re.I):
                     raise ContextOverflow(text[:500])
                 raise Rejected(response.status_code, text[:500])
-            return await self.read(self._events(response))
+            self.seen = Usage()
+            try:
+                return await self.read(self._events(response))
+            except (TypeError, KeyError, AttributeError, ValueError, IndexError) as exc:
+                raise _Retry(f"the reply has an unexpected form: {type(exc).__name__}: {exc}") from None
 
     async def ask(self, system: str, turns: list[Turn], tools: list[dict[str, Any]], budget: float | None = None) -> Reply:
         """One reply, retried while the failure can pass. `budget` is the longest time to spend, in seconds."""
@@ -171,8 +177,13 @@ class Model:
         reason = "no attempt was made"
         for attempt in range(ATTEMPTS):
             try:
-                async with asyncio.timeout(left()):
-                    return await self._once(system, turns, tools)
+                self.seen = Usage()
+                try:
+                    async with asyncio.timeout(left()):
+                        return await self._once(system, turns, tools)
+                except BaseException:
+                    self.lost += self.seen
+                    raise
             except TimeoutError:
                 raise ModelError("the time for this model call ran out") from None
             except (_Retry, httpx.TransportError) as exc:
@@ -218,8 +229,8 @@ class Gemini(Model):
         usage, finish = Usage(), ""
         async for event in events:
             if meta := event.get("usageMetadata"):
-                usage = Usage(meta.get("promptTokenCount", 0), meta.get("candidatesTokenCount", 0) + meta.get("thoughtsTokenCount", 0),
-                              meta.get("cachedContentTokenCount", 0))
+                usage = self.seen = Usage(meta.get("promptTokenCount", 0), meta.get("candidatesTokenCount", 0) + meta.get("thoughtsTokenCount", 0),
+                                          meta.get("cachedContentTokenCount", 0))
             if blocked := (event.get("promptFeedback") or {}).get("blockReason"):
                 raise ModelError(f"the prompt was blocked: {blocked}")
             for candidate in event.get("candidates") or []:
@@ -249,6 +260,11 @@ class Gemini(Model):
 
 
 class Claude(Model):
+    @staticmethod
+    def _usage(counts: dict[str, int]) -> Usage:
+        cached = counts.get("cache_read_input_tokens", 0)
+        return Usage(counts.get("input_tokens", 0) + cached + counts.get("cache_creation_input_tokens", 0), counts.get("output_tokens", 0), cached)
+
     def request(self, system, turns, tools):
         mark = {"cache_control": {"type": "ephemeral"}}
         messages: list[dict[str, Any]] = []
@@ -289,6 +305,7 @@ class Claude(Model):
             kind, index = event.get("type"), event.get("index", 0)
             if kind == "message_start":
                 counts |= {k: v for k, v in event["message"].get("usage", {}).items() if isinstance(v, int)}
+                self.seen = self._usage(counts)
             elif kind == "content_block_start":
                 blocks[index] = dict(event["content_block"])
             elif kind == "content_block_delta":
@@ -302,17 +319,19 @@ class Claude(Model):
             elif kind == "message_delta":
                 stop = event["delta"].get("stop_reason") or stop
                 counts |= {k: v for k, v in event.get("usage", {}).items() if isinstance(v, int)}
+                self.seen = self._usage(counts)
         if not stop:
             raise _Retry("the stream ended without a stop reason")
         for index, text in partial.items():
             blocks[index]["input"] = _json(text)
+        for block in blocks.values():
+            if block.get("type") == "tool_use":
+                block["input"] = _object(block.get("input"))
         content = [b for _, b in sorted(blocks.items()) if b.get("type") != "text" or b.get("text")]
         calls = [Call(b["id"], b["name"], _object(b.get("input"))) for b in content if b.get("type") == "tool_use"]
         text = "".join(b["text"] for b in content if b.get("type") == "text")
-        cached = counts.get("cache_read_input_tokens", 0)
-        prompt = counts.get("input_tokens", 0) + cached + counts.get("cache_creation_input_tokens", 0)
         turn = Turn("model", text, calls, raw=content or [{"type": "text", "text": "(no reply)"}])
-        return Reply(turn, Usage(prompt, counts.get("output_tokens", 0), cached), stop == "max_tokens")
+        return Reply(turn, self._usage(counts), stop == "max_tokens")
 
 
 class OpenAI(Model):
@@ -347,7 +366,7 @@ class OpenAI(Model):
         async for event in events:
             if counts := event.get("usage"):
                 details = counts.get("prompt_tokens_details") or {}
-                usage = Usage(counts.get("prompt_tokens", 0), counts.get("completion_tokens", 0), details.get("cached_tokens") or 0)
+                usage = self.seen = Usage(counts.get("prompt_tokens", 0), counts.get("completion_tokens", 0), details.get("cached_tokens") or 0)
             for choice in event.get("choices") or []:
                 finish = choice.get("finish_reason") or finish
                 delta = choice.get("delta") or {}
@@ -357,7 +376,8 @@ class OpenAI(Model):
                     slot["id"] = piece.get("id") or slot["id"]
                     function = piece.get("function") or {}
                     slot["name"] += function.get("name") or ""
-                    slot["arguments"] += function.get("arguments") or ""
+                    given = function.get("arguments") or ""
+                    slot["arguments"] += given if isinstance(given, str) else json.dumps(given)
         if not finish:
             raise _Retry("the stream ended without a finish reason")
         calls, sent = [], []

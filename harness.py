@@ -88,7 +88,9 @@ class Task:
     async def find_docs(self) -> str:
         """The folder that holds the project documents: the one the instructions name, else the working directory."""
         home = self.session.workdir or "/"
-        paths = [p.rstrip("/.,") for p in re.findall(r"(?<![\w.])/(?:[\w.@+-]+/?)+", self.session.instruction)]
+        quoted = r"([\"'`])(/[^\"'`\n]+)\1"  # A name with spaces is only certain inside quotes.
+        paths = [m[2].rstrip("/.,") for m in re.finditer(quoted, self.session.instruction)]
+        paths += [p.rstrip("/.,") for p in re.findall(r"(?<![\w.])/(?:[\w.@+-]+/?)+", re.sub(quoted, " ", self.session.instruction))]
         paths += [posixpath.dirname(p) for p in paths if re.search(r"\.\w{1,5}$", p)]
         output, scratch = r"/(?:output|out|deliverables?|submission)(?:/|$)", re.escape(home.rstrip("/")) + r"/(?:scratch|te?mp|work)(?:/|$)"
         named = [p for p in dict.fromkeys(paths) if p and not re.search(output, p) and not re.match(scratch, p)][:20]

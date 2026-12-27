@@ -108,8 +108,9 @@ def stated(text: str) -> list[float]:
 
 def tokens(text: str) -> str:
     """` eds 4 rev5 ` for `EDS-4_Rev 5`, so that names can be compared word by word."""
-    text = re.sub(r"rev(?:ision|\.)?[\W_]*(\d+)", r" rev\1 ", text.lower())
-    return " " + " ".join(re.findall(r"rev\d+|[a-z]+|\d+", text)) + " "
+    number = r"\d+(?:\.\d+)*[a-z]*"  # EDS-4A and Rev 5.1 are not EDS-4 and Rev 5.
+    text = re.sub(rf"rev(?:ision|\.)?[\W_]*({number})", r" rev\1 ", text.lower())
+    return " " + " ".join(re.findall(rf"rev{number}|[a-z]+|{number}", text)) + " "
 
 
 def cited_document(name: str, documents: dict[str, dict[str, str]]) -> str:
@@ -132,19 +133,12 @@ def cited_document(name: str, documents: dict[str, dict[str, str]]) -> str:
     return best
 
 
-def says(row: dict[str, str], wanted: str, values: list[float]) -> bool:
-    """Whether a row states the requirement: a number in its value, or words, with `!` before words that would reverse it."""
-    if not wanted:
-        return True
-    if re.fullmatch(r"[\d. ]+", wanted):
-        return any(n in values for n in stated(wanted))
-    words, _, reverse = wanted.partition("!")
-    value, whole = row.get("value", ""), f"{row.get('requirement', '')} {row.get('value', '')}"
-    return bool(re.search(words, whole, re.I)) and not (reverse and re.search(reverse, value, re.I) and not re.search(words, value, re.I))
-
-
 def grade_register(path: Path, required: list[tuple[str, str, str]], documents: dict[str, dict[str, str]]) -> list[Criterion]:
-    """`required` holds (document number, clause, what the row must state); `documents` maps a key to its live clauses.
+    """`required` holds (document number, clause, number); `documents` maps a key to its live clauses.
+
+    A requirement counts as registered when a row cites the current document and the clause and gives the number the clause
+    states. For a clause without a number, the citation counts. What the row says in words is never judged: no word list
+    can tell every correct wording from every wrong one.
 
     Precision counts rows whose document, clause and numbers all agree with the documents. The unit column is not graded.
     """
@@ -163,7 +157,7 @@ def grade_register(path: Path, required: list[tuple[str, str, str]], documents: 
             continue
         if set(values) <= set(stated(text)):
             right += 1
-            found |= {r for r in required if r[0] == key.partition("@")[0] and r[1] == clause and says(row, r[2], values)}
+            found |= {r for r in required if r[0] == key.partition("@")[0] and r[1] == clause and (not r[2] or set(stated(r[2])) & set(values))}
     return [Criterion("register-complete", True, len(found) == len(required)),
             Criterion("register-precision", False, bool(rows) and right / len(rows) >= 0.6),
             Criterion("register-no-superseded-source", True, bool(rows) and not dead)]
@@ -273,10 +267,10 @@ def grade_walls(root: Path) -> list[Criterion]:
         criteria += [Criterion(f"{name}-{key}", False, near(given.get(key, ""), float(truth[key]), 0.015))
                      for key in ("fs_sliding", "fs_overturning", "toe_pressure_psf", "eccentricity_ft")]
         criteria.append(Criterion(f"{name}-verdict", True, given.get("verdict") == truth["verdict"]))
-    live = {"SDC-7@Rev2": {"2.1": "1.5", "2.2": "2.0", "2.3": "", "2.4": "150", "1.1": "", "1.2": "", "1.3": "", "3.1": "", "3.2": "", "3.3": "250"},
+    live = {"SDC-7@Rev2": {"2.1": "1.5", "2.2": "2.0", "2.3": "1 3 6", "2.4": "150", "1.1": "", "1.2": "", "1.3": "", "3.1": "", "3.2": "", "3.3": "250"},
             "GR-114@Rev1": {"4.1": "125 32", "4.2": "0.50", "4.3": "3.5", "4.4": ""}, "AD-03": {"1.1": "300 3.3 1 4"},
             "SDC-7 Rev1!old": {}, "GR-114 Draft!old": {}, "S-310": {}}
-    required = [("SDC-7", "2.1", "1.5"), ("SDC-7", "2.2", "2.0"), ("SDC-7", "2.3", "middle|third|kern|/ ?6"), ("GR-114", "4.1", "125 32"), ("GR-114", "4.2", "0.5"),
+    required = [("SDC-7", "2.1", "1.5"), ("SDC-7", "2.2", "2.0"), ("SDC-7", "2.3", ""), ("GR-114", "4.1", "125 32"), ("GR-114", "4.2", "0.5"),
                 ("GR-114", "4.3", "3.5"), ("AD-03", "1.1", "300")]
     return criteria + grade_register(out / "constraint_register.csv", required, live)
 
@@ -393,7 +387,7 @@ def grade_pump(root: Path) -> list[Criterion]:
                       "3.4": "1800", "4.1": "15", "4.2": "6200 93 0.7457", "4.3": ""},
             "TL-26": {"1": "0.118"}, "OL-09": {"1": "", "2": "83 1", "3": "6"}, "P-105": {"1": "101.325", "2": "40 7.38 9.7"}, "MDC-2 Rev2!old": {}, "P-104": {}, "Q-771": {}}
     required = [("MDC-2", "2.5", "5"), ("MDC-2", "3.1", "75"), ("MDC-2", "3.2", "5"), ("MDC-2", "3.3", "90"), ("MDC-2", "3.4", "1800"),
-                ("OL-09", "1", "ductile!cast"), ("OL-09", "2", "83"), ("TL-26", "1", "0.118")]
+                ("OL-09", "1", ""), ("OL-09", "2", "83"), ("TL-26", "1", "0.118")]
     return criteria + grade_register(out / "constraint_register.csv", required, live)
 
 
@@ -487,9 +481,9 @@ def grade_feeders(root: Path) -> list[Criterion]:
         criteria += [Criterion(f"{feeder[0]}-size", True, given == size), Criterion(f"{feeder[0]}-ampacity", False, near(row.get("corrected_ampacity_a", ""), amps)),
                      Criterion(f"{feeder[0]}-drop", False, near(row.get("voltage_drop_pct", ""), drop, 0.02))]
     live = {"EDS-4@Rev5": {"3.1": "75", "3.2": "125", "3.3": "", "3.4": "3 1.732", "3.5": "6", "3.6": ""}, "RFI-112": {"2": "2", "1": "3 3.4"},
-            "EDS-4 Rev4!old": {}, "T-1": {"t-1": ""},
+            "EDS-4 Rev4!old": {}, "T-1": {"t-1": " ".join(str(v) for row in SIZES for v in row)},
             "T-2": {"t-2": "30 1.00 38 0.88 43 0.82", "t-3": "1 3 1.00 4 6 0.80 7 9 0.70"}, "E-601": {}}
-    required = [("EDS-4", "3.2", "125"), ("EDS-4", "3.3", "load|ampacity"), ("EDS-4", "3.5", "6"), ("RFI-112", "2", "2")]
+    required = [("EDS-4", "3.2", "125"), ("EDS-4", "3.3", ""), ("EDS-4", "3.5", "6"), ("RFI-112", "2", "2")]
     return criteria + grade_register(out / "constraint_register.csv", required, live)
 
 

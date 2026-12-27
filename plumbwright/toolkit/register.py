@@ -29,7 +29,10 @@ SPELLED_WORD = re.compile(rf"\b(?:{'|'.join(SPELLED)})\b", re.I)
 FRACTIONS = {"½": "1/2", "¼": "1/4", "¾": "3/4", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8"}
 MIXED = re.compile(r"(?<![\w./])(\d+)[ -]([1357]|1[135])/(2|4|8|16)(?![\w/])")
 # The first number-like name in a title: "CX-02", "29 CFR 1926.1408", "UFC 3-301-01", "23 25 16".
-DOCUMENT_NUMBER = re.compile(r"\b(?:[A-Za-z]{1,6}[- ]?)?\d+[A-Za-z]?(?:(?:\s+CFR\s+|[-. ])\d+)*\b")
+DOCUMENT_NUMBER = re.compile(r"\b(?:[A-Za-z]{1,6}[- ]?)?\d+[A-Za-z]?(?:(?:\s+CFR\s+|[-.]| (?!(?:19|20)\d\d\b))\d+)*\b")
+YEAR = re.compile(r"(?:[A-Za-z]{1,6}[- ]?)?(?:19|20)\d\d")
+# "Section 4, issue 2026-1" says where in the document, not which document.
+PLACE = re.compile(r"\b(?:section|issue|sheet|chapter|volume)\s+\d[\w-]*\b(?!\s+\d)", re.I)
 
 
 class Finding(NamedTuple):
@@ -122,13 +125,14 @@ def units_after(text: str, value: float) -> list[tuple[str, units.Quantity | Non
 
 
 REGULATION = r"\d{3,4}\.\d{1,4}(?:\([A-Za-z0-9]{1,4}\))+|\d{4}\.\d{1,4}|(?:\([a-z0-9]{1,4}\)){2,}"  # 1926.451(f)(6), or (f)(6) alone.
-REMARK = r"(?:\(\w+\))*\s*(?:,|and\b|or\b|to\b|through\b|of\s+this)"  # "(f)(6) of this section" only mentions the paragraph.
+REMARK = r"(?:\(\w+\))*\s*(?:,|(?:and|or|to|through)\s+(?:\(|paragraphs?\b)|of\s+this)"  # "(f)(6) of this section" only mentions the paragraph.
 KINDS = r"(?:section|sec\.?|clause|cl\.?|article|art\.?|paragraph|para\.?|chapter|appendix|annex|note|item|table|figure|fig\.?|§)\s*"
 
 
 def clause_labels(cell: str) -> list[str]:
     """Clause numbers named in a register cell: `Section 3.2; Notes 4.1 and 4.2` gives three."""
     cell = re.split(r"(?<=\d):\s|(?<=\)):\s", cell, maxsplit=1)[0]
+    cell = re.sub(rf"\b{KINDS}(?=\d)", lambda m: f"{m.group().strip()} ", cell, flags=re.I)  # "cl.3.2"
     cell = re.sub(r"\b\d+\s+CFR\b|\b(?:pages?|pp?|pg|sheets?|sht)\b\.?\s*\d+(?:\s*(?:-|to)\s*\d+)?", " ", cell, flags=re.I)
     if re.match(r"\W*(?:[A-Za-z.]+\s+)?\d", cell):
         cell = re.sub(r"\([^()]*\b[A-Z]{2,}[ -]?\d[^()]*\)", " ", cell)  # "7 (ASCE 7-22 Section 12.12)": the clause of another document.
@@ -158,9 +162,40 @@ def find_sections(document: docs.Document, label: str) -> list[docs.Section]:
     alone = r"(?=[.):|]|\s*$|(?-i:\s+(?:[A-Z][a-z]{2,}|[A-Z]+-[A-Z]*\d)))" if bare.isdigit() else ""
     pattern = re.compile(rf"(?:^[\W_]*{re.escape(bare)}{alone}|{KINDS}{re.escape(bare)})(?!\w|\.\d|\s*%)", re.I)
     lines = document.text.splitlines()
-    found = [docs.Section(label, "", "\n".join(lines[max(0, i - 1): i + 12])) for i, line in enumerate(lines) if pattern.search(line)]
-    # A whole chapter is also everything under it.
-    return found + [s for s in document.sections if bare.isdigit() and s.label.startswith(f"{bare}.")] if found else []
+    headings = {s.label.lower() for s in document.sections}
+    following = re.compile(rf"^\W*{int(bare) + 1}[.):]?\s+(?-i:[A-Z][a-z]{{2,}})") if bare.isdigit() else None
+
+    def window(start: int) -> str:
+        """The clause that starts on this line: up to the next heading that is not part of it."""
+        end = start + 1
+        while end < min(len(lines), start + (400 if bare.isdigit() else 12)):
+            head = docs.HEADING.match(lines[end])
+            label = head["label"].rstrip(".").lower() if head else ""
+            if following and (following.match(lines[end]) or label.startswith(f"{int(bare) + 1}.") and label in headings):
+                break
+            if not following and label in headings and "." in label and not docs.is_child(label, bare):
+                break
+            end += 1
+        return "\n".join(lines[start:end])
+
+    found = []
+    for i, line in enumerate(lines):
+        if (match := pattern.search(line)) and not docs.is_wrapped(bare, line[match.end():].strip(), lines[i - 1] if i else ""):
+            found.append(docs.Section(label, "", window(i)))
+    return found
+
+
+ROMAN = ("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv")
+
+
+def _next(part: str, depth: int) -> str:
+    """The paragraph after this one on its level: (f), (g); (6), (7); (i), (ii)."""
+    part = part.lower()
+    if part.isdigit():
+        return str(int(part) + 1)
+    if depth >= 2 and part in ROMAN[:-1]:
+        return ROMAN[ROMAN.index(part) + 1]
+    return chr(ord(part) + 1) if len(part) == 1 and part < "z" else ""
 
 
 def _paragraph(document: docs.Document, label: str) -> list[docs.Section]:
@@ -177,11 +212,11 @@ def _paragraph(document: docs.Document, label: str) -> list[docs.Section]:
             if not line:
                 break
             at = line.end()
-            if depth == 0 and part.isalpha() and len(part) == 1:
-                following = re.compile(rf"^\({chr(ord(part) + 1)}\)\s", re.M | re.I).search(text, at, end)
-                end = following.start() if following else end
+            if (sibling := _next(part, depth)) and (
+                    after := re.compile(rf"(?:^\W*|[.:—)]\s*)\({sibling}\)(?!{REMARK})", re.M | re.I).search(text, at, end)):
+                end = after.start()
         else:
-            found.append(docs.Section(label, "", "\n".join(text[at:end].splitlines()[:40])))
+            found.append(docs.Section(label, "", text[at:end]))
     return found
 
 
@@ -206,9 +241,23 @@ class Library:
     def _identity(number: str) -> re.Pattern[str]:
         """Finds a document number however it is separated: `EDS-26`, `EDS_26` and `eds26` are one name, `EDS-261` is another."""
         parts = re.findall(r"[A-Za-z]+|\d+", number)
-        if re.match(r"[A-Za-z]+\s", number) and len(parts) > 1:
-            parts = parts[1:]  # "Spec 23 25 16": the word before the number is not part of it.
+        if re.match(r"[A-Za-z]+\s", number) and len(parts) > 1 and not parts[0].isupper():
+            parts = parts[1:]  # "Spec 23 25 16": the word before the number is not part of it, and in "DC 2" it is.
         return re.compile(r"(?<![A-Za-z0-9])" * parts[0].isalpha() + r"(?<!\d)" + r"[\W_]*(?:part[\W_]*)?".join(parts) + r"(?!\d)", re.I)
+
+    @staticmethod
+    def _titled(document: docs.Document, number: str, identity: re.Pattern[str]) -> bool:
+        """Whether the number stands alone at an edge of a line at the top, in a file not named after another number of its kind."""
+        file = document.path.rsplit("/", 1)[-1]
+        prefix = re.match(r"[A-Z]+", number)
+        if prefix and re.match(rf"{prefix.group()}[\W_]*\d", file, re.I):
+            return False
+        for line in document.text[:400].splitlines():
+            if match := identity.search(line):
+                before, after = line[:match.start()], line[match.end():]
+                if not before.strip(" #*|") or before.endswith(("  ", "| ", "\t")) and re.fullmatch(r"(?:[\W_]*rev\w*[\W_]*\w*)?\W*", after, re.I):
+                    return True
+        return False
 
     def resolve(self, name: str) -> docs.Document | None:
         """The document that shares the most distinctive words with `name`, or None when the match is weak."""
@@ -227,12 +276,15 @@ class Library:
         revision = {w for w in wanted if re.fullmatch(r"rev(\d{1,2}|[a-z])", w)}
         # CX-02 is not CX-01: when the title carries a number, the document must carry the same one.
         titled = re.sub(r"\([^)]*\)|\brev(?:ision|\.)?\s*\w+", " ", name, flags=re.I)
-        first = DOCUMENT_NUMBER.search(titled)
+        first = next((m for m in DOCUMENT_NUMBER.finditer(PLACE.sub(" ", titled)) if not YEAR.fullmatch(m.group())), None)
         identity = self._identity(first.group()) if first else None
+        named = [d for d in self.documents if not identity or identity.search(d.path)]
+        # A title block names the document too, but "see CX-02" in another document does not.
+        named = named or [d for d in self.documents if identity and self._titled(d, first.group(), identity)]
         ranked = []
         for document, words, path_words in zip(self.documents, self._words, self._paths):
             hits = wanted & words
-            if identity and not (identity.search(document.path) or identity.search(document.text[:400])):
+            if document not in named:
                 continue
             if identity:
                 hits |= wanted & set(WORD.findall(first.group().lower()))
@@ -269,11 +321,14 @@ def check_row(number: int, cells: dict[str, str], library: Library) -> list[Find
     if document.stale:
         findings.append(fault("superseded", f"{document.path} is not a live document: {document.stale}"))
     labels = clause_labels(clause)
+    if not labels and (unread := re.search(r"\d+\.\d+", clause)) and document.sections:
+        findings.append(fault("unknown-clause", f"no clause can be read from {clause[:60]!r} ({unread.group()})"))
     if len(labels) > MAX_CLAUSES:
         findings.append(fault("too-many-clauses", f"{len(labels)} clauses in one row, the limit is {MAX_CLAUSES}: split it"))
     sections = []
     # Tables, drawings and letters without numbered clauses: the whole file is the source.
-    if not document.sections or document.path.lower().endswith((".csv", ".xlsx", ".xlsm", ".dxf")):
+    tabular = document.path.lower().endswith((".csv", ".xlsx", ".xlsm", ".dxf"))
+    if tabular or not document.sections and not all(find_sections(document, label) for label in labels):
         sections, labels = [docs.Section(document.path, "", document.text)], []
     for label in labels:
         hits = find_sections(document, label)

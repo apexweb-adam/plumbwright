@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from bench import heldout, run, tasks
+from bench import heldout, published, run, tasks
 
 SANDBOX = Path(__file__).parent.parent / "bench/sandbox.py"
 
@@ -120,7 +120,7 @@ def test_register_numbers_are_compared_whole_and_with_their_sign(tmp_path):
 @pytest.mark.parametrize(("name", "key"), [
     ("EDS-4 Rev5", "EDS-4@Rev5"), ("EDS-4", "EDS-4@Rev5"), ("project/standards/EDS-4_Electrical_Design_Standard_Rev5.md", "EDS-4@Rev5"),
     ("eds4 revision 5", "EDS-4@Rev5"), ("EDS-41 Rev5", ""), ("EDS-4 Rev 4", "!old"), ("EDS-4_Electrical_Design_Standard_Rev_4.md", "!old"),
-    ("EDS-4 Rev 9", ""), ("RFI-112_Response.md", "RFI-112"), ("RFI-1120", ""), ("standard", ""),
+    ("EDS-4 Rev 9", ""), ("EDS-4A Rev5", ""), ("EDS-4 Rev5.1", ""), ("EDS-4 Rev5A", ""), ("RFI-112_Response.md", "RFI-112"), ("RFI-1120", ""), ("standard", ""),
 ])
 def test_the_grader_knows_a_document_by_its_whole_number(name, key):
     assert tasks.cited_document(name, {"EDS-4@Rev5": {}, "EDS-4 Rev4!old": {}, "RFI-112": {}}) == key
@@ -131,9 +131,9 @@ def test_the_grader_knows_a_document_by_its_whole_number(name, key):
     ("feeder-sizing", "feeder_sizing.csv", lambda t: t.replace("F-01", "F-01,8,1,7,bad\nF-01", 1)),
     ("pump-selection", "comparison.csv", lambda t: t.replace("ACCEPTED", "BROKEN")),
     ("pump-selection", "comparison.csv", lambda t: re.sub(r",x$", ",", t, flags=re.M)),
-    ("pump-selection", "constraint_register.csv", lambda t: t.replace("ductile", "cast")),
+    ("pump-selection", "constraint_register.csv", lambda t: t.replace("OL-09,1,", "OL-09,3,")),
     ("fill-acceptance", "density_review.csv", lambda t: re.sub(r",[-\d.]+$", ",99999", t, flags=re.M)),
-    ("retaining-walls", "constraint_register.csv", lambda t: t.replace("middle third", "")),
+    ("retaining-walls", "constraint_register.csv", lambda t: t.replace("SDC-7,2.3,", "SDC-7,2.4,")),
 ])
 def test_a_damaged_answer_loses_points(tmp_path, name, file, change):
     task = tasks.TASKS[name]
@@ -217,3 +217,27 @@ def test_every_beam_requirement_decides_at_least_one_beam():
             if section[1] <= weight and len(failed) == 1:
                 decided.add(failed[0])
     assert {"depth", "vibration", "total deflection"} <= decided
+
+
+@pytest.mark.parametrize(("name", "old", "new"), [
+    ("retaining-walls", "middle third", "e <= B/6"), ("pump-selection", "ductile iron", "no cast iron"), ("feeder-sizing", "actual load", "corrected ampacity"),
+    ("feeder-sizing", "T-2_T-3,T-2,r,0.88", "T-1_Conductor_Table.csv,T-1,r,115"),
+])
+def test_the_wording_of_a_registered_requirement_is_not_graded(tmp_path, name, old, new):
+    task = tasks.TASKS[name]
+    tasks.write_inputs(task, tmp_path)
+    solve(tmp_path, name)
+    path = tmp_path / "output/constraint_register.csv"
+    assert old in path.read_text()
+    path.write_text(path.read_text().replace(old, new))
+    assert tasks.score(task.grade(tmp_path)) == 1.0
+
+
+def test_only_files_that_were_there_first_count_as_project_documents(tmp_path):
+    def step(command, content):
+        return {"source": "agent", "tool_calls": [{"tool_call_id": "1", "arguments": {"cmd": command}}],
+                "observation": {"results": [{"source_call_id": "1", "content": content}]}}
+
+    text = "1.1 Pressure is 30 psi.\n" * 20
+    steps = [step("ls -R", "specs/DC-1.md\nplan.csv"), step("cat specs/DC-1.md", text), step("cat plan.csv", text), step("cat /tmp/notes.txt", text)]
+    assert [d.path for d in published.documents({"steps": steps}, {"plan"})] == ["specs/DC-1.md"]

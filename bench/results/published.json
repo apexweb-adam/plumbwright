@@ -4,15 +4,15 @@
    "task": "cooling-water-flush-plan",
    "reward": 0.461348,
    "rows": 125,
-   "rows_with_document_text": 97,
-   "traced": 68,
+   "rows_with_document_text": 92,
+   "traced": 51,
    "codes": {
-    "number-not-in-document": 44,
-    "unknown-clause": 1,
-    "unknown-document": 28,
+    "number-in-other-clause": 19,
+    "number-not-in-document": 85,
+    "unknown-document": 33,
     "too-many-numbers": 1
    },
-   "uncited": 30
+   "uncited": 11
   },
   {
    "task": "eor-review-corrections",
@@ -32,12 +32,12 @@
    "task": "frame-extension-method",
    "reward": 0.8063,
    "rows": 191,
-   "rows_with_document_text": 166,
-   "traced": 127,
+   "rows_with_document_text": 136,
+   "traced": 103,
    "codes": {
     "number-in-other-clause": 8,
-    "number-not-in-document": 31,
-    "unknown-document": 25
+    "number-not-in-document": 25,
+    "unknown-document": 55
    },
    "uncited": 0
   },
@@ -45,62 +45,62 @@
    "task": "heat-rejection-life-cycle-cost",
    "reward": 0.692462,
    "rows": 159,
-   "rows_with_document_text": 85,
-   "traced": 31,
+   "rows_with_document_text": 80,
+   "traced": 29,
    "codes": {
     "too-many-numbers": 1,
-    "number-not-in-document": 60,
+    "number-not-in-document": 55,
     "number-in-other-clause": 12,
     "unit-mismatch": 4,
-    "unknown-clause": 27,
-    "unknown-document": 74
+    "unknown-clause": 26,
+    "unknown-document": 79
    },
-   "uncited": 44
+   "uncited": 42
   },
   {
    "task": "lv-cable-sizing",
    "reward": 0.906575,
    "rows": 237,
-   "rows_with_document_text": 197,
-   "traced": 149,
+   "rows_with_document_text": 194,
+   "traced": 146,
    "codes": {
-    "unknown-document": 40,
+    "unknown-document": 43,
     "number-not-in-document": 13,
     "unknown-clause": 30,
     "number-in-other-clause": 5,
     "superseded": 1
    },
-   "uncited": 26
+   "uncited": 19
   },
   {
    "task": "roof-deck-design",
    "reward": 0.285714,
    "rows": 98,
-   "rows_with_document_text": 89,
-   "traced": 83,
+   "rows_with_document_text": 84,
+   "traced": 80,
    "codes": {
-    "unknown-document": 9,
-    "number-in-other-clause": 5,
+    "unknown-document": 14,
+    "number-in-other-clause": 4,
     "too-many-clauses": 1,
-    "number-not-in-document": 4
+    "number-not-in-document": 3
    },
-   "uncited": 7
+   "uncited": 4
   },
   {
    "task": "seismic-diaphragm-shear",
    "reward": 0.315966,
    "rows": 84,
-   "rows_with_document_text": 73,
-   "traced": 35,
+   "rows_with_document_text": 57,
+   "traced": 34,
    "codes": {
-    "unknown-document": 11,
-    "unknown-clause": 23,
-    "number-not-in-document": 30,
-    "number-in-other-clause": 40,
-    "too-many-clauses": 4,
+    "unknown-document": 27,
+    "unknown-clause": 4,
+    "number-in-other-clause": 36,
+    "number-not-in-document": 16,
+    "too-many-clauses": 2,
     "too-many-numbers": 2
    },
-   "uncited": 44
+   "uncited": 15
   },
   {
    "task": "wind-diaphragm-shear",
@@ -118,24 +118,24 @@
  ],
  "seeded": {
   "wrong number": {
-   "tried": 136,
-   "caught": 135
+   "tried": 133,
+   "caught": 132
   },
   "wrong clause": {
-   "tried": 223,
-   "caught": 176
+   "tried": 224,
+   "caught": 172
   },
   "clause that does not exist": {
-   "tried": 383,
-   "caught": 383
+   "tried": 393,
+   "caught": 393
   },
   "wrong unit": {
    "tried": 83,
-   "caught": 62
+   "caught": 68
   },
   "superseded document": {
-   "tried": 401,
-   "caught": 401
+   "tried": 382,
+   "caught": 382
   }
  }
 }

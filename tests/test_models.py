@@ -140,3 +140,37 @@ def test_cost_counts_cached_tokens_at_their_own_price():
     assert usage.cost("gemini-4-neon") == pytest.approx(0.1 * 3 + 0.9 * 0.15 + 0.1 * 15)
     assert usage.cost("unknown") is None
     assert Call("1", "a", {}) == Call("1", "a", {})
+
+
+def test_a_reply_of_an_unexpected_form_does_not_end_the_task(monkeypatch):
+    async def no_wait(_):
+        pass
+
+    monkeypatch.setattr(models.asyncio, "sleep", no_wait)
+
+    def chunk(arguments):
+        return [{"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "a", "function": {"name": "bash", "arguments": arguments}}]}}]},
+                {"choices": [{"delta": {}, "finish_reason": "tool_calls"}], "usage": {"prompt_tokens": 5, "completion_tokens": 2}}]
+
+    def ask(cls, name, replies):
+        queue = list(replies)
+        model = cls(name, "https://x.test", "k", "", httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, text=sse(queue.pop(0))))))
+        return model, asyncio.run(model.ask("s", [models.Turn("user", "u")], []))
+
+    _, reply = ask(models.OpenAI, "gpt-oss-120b", [chunk([1])])
+    assert "_unreadable" in reply.turn.calls[0].args
+    assert ask(models.OpenAI, "gpt-oss-120b", [chunk({"command": "ls"})])[1].turn.calls[0].args == {"command": "ls"}
+    # A form nobody foresaw is retried, and the tokens of the lost attempt are still counted.
+    lost = [{"usage": {"prompt_tokens": 7, "completion_tokens": 3}, "choices": []}, {"choices": [3]}]
+    model, reply = ask(models.OpenAI, "gpt-oss-120b", [lost, chunk("{}")])
+    assert reply.usage == models.Usage(5, 2) and model.lost == models.Usage(7, 3)
+    meta = {"usageMetadata": {"promptTokenCount": 2000, "candidatesTokenCount": 1000}}
+    model, reply = ask(models.Gemini, "gemini-helium", [
+        [{**meta, "candidates": [{"finishReason": "MALFORMED_FUNCTION_CALL"}]}],
+        [{**meta, "candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "ok"}]}}]}]])
+    assert reply.usage == model.lost == models.Usage(2000, 1000)
+    _, reply = ask(models.Claude, "claude-opus-5-5", [[
+        {"type": "message_start", "message": {"usage": {"input_tokens": 4}}},
+        {"type": "content_block_start", "index": 0, "content_block": {"type": "tool_use", "id": "t", "name": "bash", "input": [1]}},
+        {"type": "message_delta", "delta": {"stop_reason": "tool_use"}, "usage": {"output_tokens": 1}}]])
+    assert reply.turn.raw[0]["input"] == reply.turn.calls[0].args == {"_unreadable": "[1]"}

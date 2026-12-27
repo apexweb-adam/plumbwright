@@ -1,4 +1,4 @@
-"""A fifth task, written after the checks were finished and never used to change them.
+"""A fifth task, written after the checks were designed and never used to tune them.
 
 Floor beams under eleven requirements in five live documents. It is meant to be harder than the other four: two table values
 are overridden by an addendum, one room has a vendor's vibration limit, one wing a depth limit, and one section cannot be bought.
@@ -102,8 +102,8 @@ Meeting of 21 July 2026.
     "project/tables/W_Shapes.csv": "section,weight_plf,depth_in,web_thickness_in,zx_in3,ix_in4\n" + "".join(",".join(map(str, s)) + "\n" for s in SECTIONS),
     "project/schedule/S-201_Beam_Schedule.csv": "tag,wing,use,span_m,spacing_ft\n" + "".join(",".join(map(str, b)) + "\n" for b in BEAMS),
 }
-REQUIRED = [("SDC-9", "2.2", "1.67"), ("SDC-9", "2.3", "0.40"), ("SDC-9", "2.4", "0.90"), ("SDC-9", "3.1", "360"), ("SDC-9", "3.2", "240"), ("SDC-9", "4.3", "reduc"),
-            ("AD-05", "1", "150"), ("AD-05", "2", "20"), ("AC-12", "1", "16.5"), ("VR-3", "2", "6.5"), ("ML-44", "1", "W18X35|18x35")]
+REQUIRED = [("SDC-9", "2.2", "1.67"), ("SDC-9", "2.3", "0.40"), ("SDC-9", "2.4", "0.90"), ("SDC-9", "3.1", "360"), ("SDC-9", "3.2", "240"), ("SDC-9", "4.3", ""),
+            ("AD-05", "1", "150"), ("AD-05", "2", "20"), ("AC-12", "1", "16.5"), ("VR-3", "2", "6.5"), ("ML-44", "1", "")]
 
 
 def clauses(text: str) -> dict[str, str]:

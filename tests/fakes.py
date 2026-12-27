@@ -12,7 +12,7 @@ class ScriptedModel(Model):
 
     def __init__(self, script, name="gemini-helium"):
         self.name, self.script, self.effort, self.images = name, list(script), "", True
-        self.seen = []
+        self.seen, self.lost = [], Usage()
 
     async def ask(self, system, turns, tools, budget=None):
         self.seen.append((system, list(turns), [t["name"] for t in tools]))

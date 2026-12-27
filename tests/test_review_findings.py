@@ -8,8 +8,9 @@ import zipfile
 import pytest
 
 import taskbridge
+from bench import failures
 from plumbwright import agent, tools
-from plumbwright.models import Call, ContextOverflow, Gemini, ModelError, Rejected, Result, Turn
+from plumbwright.models import Call, ContextOverflow, Gemini, ModelError, Rejected, Result, Turn, Usage
 from plumbwright.toolkit import docs, gate, register, units
 from tests.fakes import DiskSession, ScriptedModel
 from tests.test_harness import run, say, world  # noqa: F401  (a fixture)
@@ -451,3 +452,72 @@ def test_clauses_are_found_the_way_codes_and_reports_number_them():
                                                "3.1 Snow\nSnow is 30 psf.\nAppendix A.2 Files\nEight.\n")
     assert register.find_sections(report, "2") and register.find_sections(report, "A.2") and not register.find_sections(report, "16")
     assert {"4.5", "30"} <= set(" ".join(s.text for s in register.find_sections(report, "3")).split())
+
+
+def test_tokens_of_failed_attempts_reach_the_budget(world):  # noqa: F811
+    out = str(world.root / "output/a.csv")
+    task, _, model = world(finished(out), PW_REVIEW="0")
+    model.lost = Usage(2000, 1000)
+    before = Usage(1000, 100, 500)
+    run(task)
+    assert task.budget.usage.output == 1000 + before.output * task.budget.calls
+
+
+def rows(library, *cells):
+    return [f.code for f in register.check_row(2, dict(zip(("document", "clause", "value", "unit"), cells)), library)]
+
+
+def test_a_clause_written_without_a_space_is_still_checked():
+    library = register.Library([docs.make_document("rules.txt", "1.1 Pressure 30 psi.\n1.2 Pressure 70 psi.\n")])
+    assert rows(library, "rules.txt", "cl.1.1", "70", "psi") == ["number-in-other-clause"] and rows(library, "rules.txt", "cl.1.1", "30", "psi") == []
+    assert rows(library, "rules.txt", "cl.99.9", "70", "psi") == ["unknown-clause"] and rows(library, "rules.txt", "x_99.9", "70", "psi") == ["unknown-clause"]
+
+
+def test_a_document_that_only_mentions_a_number_is_not_that_document():
+    def found(name, path, text):
+        return register.Library([docs.make_document(path, text)]).resolve(name) is not None
+
+    assert not found("CX-02", "CX-01.xlsx", "Milestone | CX-02 handoff") and not found("DC 2", "DC-1.md", "1. Limits shall be 2 mm.\n")
+    assert not found("CX-02", "notes.md", "For records see CX-02.\n")
+    assert found("CX-02", "scan.pdf", "Hallam Clinic\nCX-02\nTurnover") and found("EDS-26", "standard.pdf", "Public Works Department      EDS-26 Rev 4\n")
+    assert found("Spec 23 25 16", "23_25_16_Cleaning.docx", "x") and found("GSA PBS-P100 2024", "GSA_PBS-P100_Standards_2024.txt", "x")
+    assert found("Cascadia Wire Data Section 4, issue 2026-1", "Cascadia_Wire_data_2026.txt", "x")
+
+
+def test_a_clause_ends_where_its_neighbour_begins():
+    rule = register.Library([docs.make_document("29_CFR_1926.txt", "\n".join([
+        "§ 1926.451 General requirements.", "(f) Use.", "(6)(i) To support loads keep 10 feet clear.", "(ii) Keep 18 feet clear.", "(7) Keep 25 feet clear."]))])
+    clause = "1926.451(f)(6)(i)"
+    assert rows(rule, "29 CFR 1926", clause, "10", "ft") == [] and rows(rule, "29 CFR 1926", "1926.451(f)(6)", "18", "ft") == []
+    assert all(rows(rule, "29 CFR 1926", clause, n, "ft") for n in ("18", "25")) and rows(rule, "29 CFR 1926", "1926.451(f)(6)", "25", "ft")
+    loads = register.Library([docs.make_document("loads.txt", "3 Dead loads\nFloor limit 40 psf.\n4 Live loads\nFloor limit 90 psf.\n")])
+    assert rows(loads, "loads.txt", "3", "40", "psf") == rows(loads, "loads.txt", "4", "90", "psf") == []
+    assert rows(loads, "loads.txt", "3", "90", "psf") and rows(loads, "loads.txt", "4", "40", "psf")
+    wrapped = register.Library([docs.make_document("a.txt", "2.1 The test pressure of the assembled line shall be at least\n3.5 kPa absolute.\n2.2 Cover 44 mm.\n")])
+    assert rows(wrapped, "a.txt", "3.5", "44", "mm") == ["unknown-clause"]
+
+
+def test_a_thumbnail_does_not_close_a_picture():
+    head = b"\xff\xd8\xff\xe1" + (8).to_bytes(2, "big") + b"ab\xff\xd9cd"
+    picture = head + b"\xff\xda\x00\x04ab" + b"data" * 9
+    assert gate.image_type(picture + b"\xff\xd9") == "image/jpeg" and gate.image_type(picture) == ""
+
+
+def test_a_quoted_folder_with_spaces_is_found(world):  # noqa: F811
+    for name in ("project", "project A"):
+        (world.root / name).mkdir()
+        (world.root / name / "DC-1.md").write_text("1.1 x")
+    task, session, _ = world(finished(str(world.root / "output/a.csv")), PW_REVIEW="0")
+    session.instruction = f'Read "{world.root}/project A". Write {world.root}/output/.'
+    run(task)
+    assert task.docs == f"{world.root}/project A"
+
+
+def test_a_backup_is_not_the_first_mention(tmp_path):
+    folder = tmp_path / "artifacts/t"
+    (folder / "files").mkdir(parents=True)
+    (folder / "files/plan.csv").write_text("a\n1\n")
+    (tmp_path / "artifacts/manifest.json").write_text(json.dumps({"tasks": {"t": {"reward": 0.5}}}))
+    steps = [{"tool_calls": [{"arguments": {"c": c}}]} for c in ("cp plan.csv.bak x", "cat /output/plan.csv")]
+    (folder / "trajectory.json").write_text(json.dumps({"steps": steps}))
+    assert failures.main(tmp_path)["tasks"][0]["first_mention_step"] == 2

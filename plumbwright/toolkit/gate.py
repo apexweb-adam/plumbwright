@@ -24,11 +24,21 @@ def _refuse(name: str) -> None:
     raise ValueError(f"{name} is not a JSON number")
 
 
+def _jpeg_closed(data: bytes) -> bool:
+    """Whether the end marker follows the picture itself. The thumbnail in a header has an end marker of its own."""
+    at = 2
+    while at + 4 <= len(data) and data[at] == 0xFF:
+        if data[at + 1] == 0xDA:
+            return b"\xff\xd9" in data[at + 2:]
+        at += 1 if data[at + 1] == 0xFF else 2 + int.from_bytes(data[at + 2:at + 4], "big")
+    return False
+
+
 def image_type(data: bytes) -> str:
     """The type of a complete image, by its content and not by its name; empty when it is cut off or no image."""
     if data.startswith(b"\x89PNG\r\n\x1a\n") and b"IEND\xaeB`\x82" in data[-64:]:
         return "image/png"
-    if data.startswith(b"\xff\xd8\xff") and b"\xff\xd9" in data[3:]:
+    if data.startswith(b"\xff\xd8\xff") and _jpeg_closed(data):
         return "image/jpeg"
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP" and 12 < int.from_bytes(data[4:8], "little") + 8 <= len(data):
         return "image/webp"

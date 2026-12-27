@@ -116,13 +116,22 @@ class Agent:
         allowance = self.budget.left() - self.budget.reserve * 0.1
         if allowance < 1:
             raise OutOfTime("no time is left for another model call")
-        reply = await self.model.ask(self.system, self.turns, self.tools.schemas if tools else [], allowance)
-        self.budget.book(reply.usage, self.model.name)
+        try:
+            reply = await self.model.ask(self.system, self.turns, self.tools.schemas if tools else [], allowance)
+        except ModelError:
+            await self._book(Usage())
+            raise
+        await self._book(reply.usage)
         self.budget.calls += 1
         self.prompt_size = reply.usage.prompt + reply.usage.output
-        if self._report:
-            await self._report(reply.usage)
         return reply
+
+    async def _book(self, usage: Usage) -> None:
+        """Counts a reply together with the failed attempts before it."""
+        usage, self.model.lost = usage + self.model.lost, Usage()
+        self.budget.book(usage, self.model.name)
+        if self._report and usage != Usage():
+            await self._report(usage)
 
     async def compact(self) -> None:
         """First shortens old outputs; when that saves too little, replaces the history with a handover note."""

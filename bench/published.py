@@ -21,6 +21,7 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 
+from bench import failures
 from plumbwright.toolkit import docs, register, units
 
 SUFFIX = r"(?:pdf|docx|xlsx|md|txt|dxf|eml|xml|csv)"
@@ -29,13 +30,42 @@ OWN = re.compile(r"(?:^|/)(?:out|output|work|deliver\w*|submission)/|register|de
 SEED = 20261227
 
 
-def documents(trajectory: dict) -> list[docs.Document]:
-    """The longest print of every project document found in the tool outputs of a run."""
+def stem(path: str) -> str:
+    return path.rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
+
+
+def listed(trajectory: dict) -> set[str]:
+    """Names, without folder and ending, of the files that were there before the engineer wrote any."""
+    name = re.compile(rf"[\w./-]+\.{SUFFIX}\b")
+    given: set[str] = set()
+    made: set[str] = set()
+    for step in trajectory["steps"]:
+        if step.get("source") != "agent":
+            given |= {stem(n) for n in name.findall(str(step.get("message") or ""))}
+        for call in step.get("tool_calls") or []:
+            made |= {stem(n) for n in name.findall(json.dumps(call.get("arguments", {})).replace("\\n", " "))} - given
+        for result in (step.get("observation") or {}).get("results", []):
+            given |= {stem(n) for n in name.findall(str(result.get("content") or ""))} - made
+    return given
+
+
+def delivered(folder: Path) -> set[str]:
+    """Names, without folder and ending, of the files the engineer handed in."""
+    return {stem(name) for path in folder.rglob("*") if path.is_file() for name in failures.names_inside(path)}
+
+
+def documents(trajectory: dict, handed_in: set[str] | frozenset[str] = frozenset()) -> list[docs.Document]:
+    """The longest print of every project document found in the tool outputs of a run.
+
+    A file counts as a project document when a listing or the assignment named it before the engineer did. A file that
+    first occurs in the engineer's own command was made by the engineer.
+    """
     texts: dict[str, str] = {}
+    given = listed(trajectory) - handed_in
 
     def put(name: str, text: str) -> None:
         name = re.sub(r"^(?:\./|/?(?:filesystem|app/files)/)", "", name.strip("`'\""))
-        if OWN.search(name) and not name.startswith("/tmp/txt"):  # noqa: S108
+        if stem(name) not in given or OWN.search(name) and not name.startswith("/tmp/txt"):  # noqa: S108
             return
         text = re.sub(r"^\W*PAGE.*$", "", text, flags=re.M | re.I)
         text = re.sub(r"^(?:\[Heading \d\] |\d{2,}:)", "", text, flags=re.M)  # Marks of the agent's own print and of grep -n.
@@ -112,7 +142,8 @@ def main(root: Path) -> dict:
         table = find_register(root / "artifacts" / name / "files")
         if not table:
             continue
-        library = register.Library(documents(json.loads((root / "artifacts" / name / "trajectory.json").read_text())))
+        run = root / "artifacts" / name
+        library = register.Library(documents(json.loads((run / "trajectory.json").read_text()), delivered(run / "files")))
         report = register.check(table, library)
         codes = Counter(f.code for f in report.findings)
         reachable = report.rows - codes["unknown-document"]

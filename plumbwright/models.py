@@ -160,6 +160,8 @@ class Model:
         async with self.client.stream("POST", url, headers=headers, json=body) as response:
             if response.status_code != 200:
                 text = (await response.aread()).decode("utf-8", "replace")[:2000]
+                if response.status_code == 500 and re.search(r"image input is not supported|vision.{0,20}not supported", text, re.I):
+                    raise Rejected(response.status_code, text[:500])
                 if response.status_code in RETRY_STATUS:
                     after = response.headers.get("retry-after", "")
                     raise _Retry(f"HTTP {response.status_code}: {text[:300]}", float(after) if after.isdigit() else 0)

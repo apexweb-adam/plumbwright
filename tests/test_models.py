@@ -108,6 +108,8 @@ def test_passing_failures_are_retried_and_partial_replies_dropped(kind):
 def test_refusals_and_overflow_are_not_retried():
     with pytest.raises(models.ModelError, match="HTTP 403"):
         ask(make("openai", httpx.Response(403, text="no")))
+    with pytest.raises(models.Rejected, match="HTTP 500"):
+        ask(make("openai", httpx.Response(500, text="image input is not supported - hint: provide mmproj")))
     with pytest.raises(models.ContextOverflow):
         ask(make("openai", httpx.Response(400, text="maximum context length is 131072 tokens")))
 

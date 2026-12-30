@@ -234,7 +234,8 @@ class Agent:
         """Returns True when `closer` accepted a hand-in, False when the budget ended first."""
         overflowed = failures = silent = 0
         while not self.budget.over() and self.calls < self.max_calls:
-            near_call_limit = self.max_calls > 6 and self.calls >= self.max_calls - 6
+            margin = 15 if self.closing_tool == "finish" else 5
+            near_call_limit = self.max_calls > margin and self.calls >= self.max_calls - margin
             if (self.budget.closing() or near_call_limit) and not self.warned:
                 self.warned = True
                 note = (prompts.WRAP_UP.format(left=self.budget.describe()) if self.closing_tool == "finish"

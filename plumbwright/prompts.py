@@ -61,8 +61,10 @@ file; paths of your scripts; what is verified; what is left, in order. Facts onl
 RESUME = "The earlier conversation was replaced by this handover, which you wrote:\n\n{notes}\n\nContinue from it."
 
 
-def assignment(instruction: str, workdir: str, listing: str) -> str:
+def assignment(instruction: str, workdir: str, listing: str, docs: str = "") -> str:
     parts = [instruction.strip(), f"\n---\nCommands start in `{workdir}`."]
+    if docs and docs != workdir:
+        parts.append(f"Project folder: `{docs}` (always use full absolute paths for outputs, not paths relative to `{workdir}`).")
     if listing:
         parts.append(f"Documents found:\n{listing}")
     return "\n".join(parts)

@@ -6,3 +6,5 @@ install: >-
 serve: /opt/harness/venv/bin/python {src}/serve.py
 env:
   PW_MAX_DOLLARS: "40"
+  PW_MAX_CALLS: "100"
+  PW_REVIEW_CALLS: "25"

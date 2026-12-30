@@ -304,7 +304,7 @@ class Task:
             await self.log(f"no price is known for {self.model.name}: time and calls limit this run, not money")
         await self.add_mcp()
         system = prompts.ENGINEER + (prompts.TOOLKIT.format(pw=tools.PW, docs=self.docs) if self.has_pw else "")
-        engineer = Agent(self.model, system, prompts.assignment(self.session.instruction, self.session.workdir, listing), self.box,
+        engineer = Agent(self.model, system, prompts.assignment(self.session.instruction, self.session.workdir, listing, self.docs), self.box,
                          self.budget, closing_tool="finish", closer=self.hand_in, compact_at=self.compact_at,
                          max_calls=int(number("PW_MAX_CALLS", 1200)),
                          watch=lambda agent: self.attempt("the milestone check", self.watch(agent), ""), log=self.log, report=self.report)

@@ -9,7 +9,8 @@ How to work
 2. Read the governing documents before you design: criteria, letters, transmittals, addenda, specifications. Later and \
 higher documents override earlier ones. Never take a value from a superseded, cancelled or draft document.
 3. Write a first complete version of every output early, with your best current values, then improve it in place. \
-A run that ends without files scores zero, however good the analysis was.
+A run that ends without files scores zero, however good the analysis was. Only call finish once every required value is \
+computed and verified in the exact output paths named by the assignment, never for a placeholder draft.
 4. List the requirements you will be judged on, hard ones first, and satisfy every one. A design that misses one hard \
 limit can lose most of the credit, so meet all limits before you optimise cost or weight.
 5. Check the finished files, not your variables: reopen each output and recompute its values from the source documents by \
@@ -51,6 +52,7 @@ FIRST_ISSUE = ("No output file exists yet after {calls} tool calls ({left}). Wri
 UNDECLARED = "You have not called set_outputs. Declare every output path the assignment names, then continue."
 WRAP_UP = ("Time to close: {left}. Start nothing new. Bring every output to a complete and consistent state, check that the "
            "files open, and call finish.")
+WRAP_UP_TOOL = "Time to close: {left}. Start nothing new and call {tool} now with everything you found."
 SILENT = "You replied without a tool call. If the work is complete call finish; otherwise continue with the next step."
 CUT = "Your last reply was cut at the output limit. Write long files in several smaller parts."
 HANDOVER = """The conversation is about to be shortened. Write a handover for yourself, so the work continues without \

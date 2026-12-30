@@ -36,6 +36,15 @@ def number(name: str, default: float) -> float:
         return default
 
 
+def expected_outputs(instruction: str) -> list[str]:
+    """Explicit deliverable file paths named in the assignment (under output/out/deliverables/submission)."""
+    quoted = r"([\"'`])(/[^\"'`\n]+)\1"
+    paths = [m[2].rstrip("/.,;)") for m in re.finditer(quoted, instruction)]
+    paths += [p.rstrip("/.,;)") for p in re.findall(r"(?<![\w.])/(?:[\w.@+-]+/?)+", re.sub(quoted, " ", instruction))]
+    return [p for p in dict.fromkeys(paths)
+            if re.search(r"/(?:output|out|deliverables?|submission)/[^/]+\.\w{1,6}$", p)]
+
+
 def mcp_text(result: dict[str, Any]) -> str:
     """The text of an MCP tool result; other content is named, because a model cannot use it as text."""
     parts = [str(c.get("text", "")) if c.get("type") == "text" else f"[{c.get('type')} content]" for c in result.get("content") or []]
@@ -145,11 +154,14 @@ class Task:
 
     # While the engineer works
 
-    async def missing(self) -> list[str]:
+    async def missing(self, paths: list[str] | None = None) -> list[str]:
         """Declared outputs that do not exist; a folder counts once it holds a file."""
-        test = " ".join(map(shlex.quote, self.box.outputs))
+        targets = list(self.box.outputs if paths is None else paths)
+        if not targets:
+            return []
+        test = " ".join(map(shlex.quote, targets))
         _, text = await self.shell(f"for p in {test}; do [ -n \"$(find \"$p\" -type f -size +0c 2>/dev/null | head -1)\" ] || echo \"$p\"; done")
-        return [line for line in text.splitlines() if line in self.box.outputs]
+        return [line for line in text.splitlines() if line in targets]
 
     async def watch(self, agent: Agent) -> str:
         """Milestones: outputs are declared early, and a first version of each exists early."""
@@ -174,6 +186,13 @@ class Task:
         if not self.box.outputs:
             return ["set_outputs was never called: declare the output paths first"], []
         blocking = [f"{path} does not exist or is empty" for path in await self.missing()]
+        declared_dirs = {posixpath.dirname(p) for p in self.box.outputs}
+        declared_names = {posixpath.basename(p) for p in self.box.outputs}
+        wrong_dir = [p for p in expected_outputs(self.session.instruction)
+                     if p not in self.box.outputs
+                     and (posixpath.basename(p) in declared_names or posixpath.dirname(p) not in declared_dirs)]
+        for path in await self.missing(wrong_dir):
+            blocking.append(f"{path} (named in the assignment) does not exist or is empty")
         consider: list[str] = []
         if not self.has_pw:
             return blocking, consider

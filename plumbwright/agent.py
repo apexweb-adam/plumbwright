@@ -234,9 +234,12 @@ class Agent:
         """Returns True when `closer` accepted a hand-in, False when the budget ended first."""
         overflowed = failures = silent = 0
         while not self.budget.over() and self.calls < self.max_calls:
-            if self.budget.closing() and not self.warned:
+            near_call_limit = self.max_calls > 6 and self.calls >= self.max_calls - 6
+            if (self.budget.closing() or near_call_limit) and not self.warned:
                 self.warned = True
-                self._say(prompts.WRAP_UP.format(left=self.budget.describe()))
+                note = (prompts.WRAP_UP.format(left=self.budget.describe()) if self.closing_tool == "finish"
+                        else prompts.WRAP_UP_TOOL.format(left=self.budget.describe(), tool=self.closing_tool))
+                self._say(note)
                 await self.log("closing the task")
             elif self.watch and (note := await self.watch(self)):
                 self._say(note)
@@ -249,6 +252,8 @@ class Agent:
                 failures = overflowed = 0
             except ContextOverflow:
                 overflowed += 1
+                if self.prompt_size > 0:
+                    self.compact_at = min(self.compact_at, max(12_000, int(self.prompt_size * 0.78)))
                 if not await self._squeeze(overflowed):
                     await self.log("the assignment alone does not fit the context")
                     return False

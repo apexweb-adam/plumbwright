@@ -172,3 +172,31 @@ def test_bad_tool_calls_get_a_reason(tmp_path, name, args, reply):
 def test_clip_keeps_both_ends():
     text = tools.clip("a" * 20_000 + "END", 1000)
     assert text.startswith("aaa") and text.endswith("END") and len(text) < 1200
+
+
+def test_wrong_directory_output_is_blocked_at_hand_in(world):
+    wrong = str(world.root / "wrong/a.csv")
+    right = str(world.root / "output/a.csv")
+    task, _, model = world([
+        [("set_outputs", {"paths": [wrong]})],
+        [("write_file", {"path": wrong, "content": "a,b\n1,2\n"})],
+        [("finish", {"summary": "wrong dir"})],
+        [("write_file", {"path": right, "content": "a,b\n1,2\n"})],
+        [("finish", {"summary": "right dir"})],
+    ], PW_REVIEW="0")
+    assert run(task) == "right dir"
+    assert f"{right} (named in the assignment) does not exist or is empty" in say(model.seen[3][1])
+
+
+def test_checker_gets_wrap_up_nudge_before_call_limit(world):
+    out = str(world.root / "output/a.csv")
+    look = [("bash", {"command": "true"})]
+    task, _, model = world([
+        [("set_outputs", {"paths": [out]})],
+        [("write_file", {"path": out, "content": "a,b\n1,2\n"})],
+        [("finish", {"summary": "v1"})],
+        look, look, look, [("report", {"findings": []})],
+    ], PW_REVIEW_CALLS="8")
+    assert run(task) == "v1"
+    checker_turns = [say(turns) for _, turns, schema in model.seen if "report" in schema]
+    assert any("call report now" in text for text in checker_turns)

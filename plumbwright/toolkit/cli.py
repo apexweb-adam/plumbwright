@@ -13,8 +13,8 @@ from . import docs, gate, register, units
 
 def _library(root: str) -> tuple[list[docs.Document], list[str]]:
     base = Path(root)
-    if not base.is_dir():
-        raise SystemExit(f"{root} is not a folder")
+    if not (base.is_dir() or base.is_file()):
+        raise SystemExit(f"{root} is not a file or folder")
     return docs.load(base)
 
 

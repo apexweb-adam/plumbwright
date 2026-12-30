@@ -279,7 +279,14 @@ def make_document(path: str, text: str) -> Document:
 
 
 def load(root: Path, skip: tuple[str, ...] = ("output", "out", "deliverables", "submission", "work", "tmp", ".pw", ".git")) -> tuple[list[Document], list[str]]:
-    """Reads every document under `root`; returns them with the files that could not be read."""
+    """Reads every document under `root`, or `root` itself when it is a file; returns them with unreadable files."""
+    if root.is_file():
+        if root.is_symlink() or root.suffix.lower() not in READABLE or root.stat().st_size > MAX_BYTES:
+            return [], [f"{root.name}: not a text format"]
+        try:
+            return [make_document(root.name, to_text(root.name, root.read_bytes()))], []
+        except (Unreadable, OSError, subprocess.SubprocessError) as exc:
+            return [], [f"{root.name}: {exc}"]
     documents, unread = [], []
     for path in sorted(root.rglob("*")):
         relative = path.relative_to(root)

@@ -125,6 +125,8 @@ def test_bundle_is_reproducible_and_runs_alone(tmp_path):
     assert pw("units", "3 ksf", "--to", "psf").stdout.strip() == "3000 psf"
     assert pw("gate", "a.csv").returncode == 0 and pw("gate", "none.csv").returncode == 1
     assert "1 documents read" in pw("index").stdout
+    (tmp_path / "note.md").write_text("1.1 Ground snow load is 45 psf.\n")
+    assert "45 psf" in pw("find", "snow", "--docs", str(tmp_path / "note.md")).stdout
     assert pw("find", "zzz").returncode == 1
 
 

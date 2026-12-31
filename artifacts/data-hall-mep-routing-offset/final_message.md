@@ -1,0 +1,1 @@
+Completed the IFC4 model with coordinated MEP routing, clash-free paths, and compliance with all constraints. Services are routed to serve all cabinets and CRAHs, with detailed clearances and elevation assignments.

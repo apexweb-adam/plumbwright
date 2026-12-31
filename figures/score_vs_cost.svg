@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 680" width="1320" height="680" font-family="Liberation Sans, Arial, Helvetica, sans-serif"><rect width="1320" height="680" fill="#ffffff"/>
 <text x="40.0" y="42.0" font-size="21" fill="#191919" text-anchor="start" font-weight="700">Score vs cost: PLE public leaderboard (Stage 2 target) vs $0 local dev artifacts</text>
-<text x="40.0" y="68.0" font-size="13" fill="#5c6370" text-anchor="start" font-weight="400">Left: 82 official hidden-set pairs showing Stage 2 target family (Gemini 4 Neon) vs $0 local Gemma 4 26B dev subset. Right: 11 measured local PLE checks tasks.</text>
+<text x="40.0" y="68.0" font-size="13" fill="#5c6370" text-anchor="start" font-weight="400">Left: 82 official hidden-set pairs showing Stage 2 target (Gemini 4 Neon) vs $0 local dev subset (12/12 checks). Right: token spend per measured task.</text>
 <rect x="85.0" y="130.0" width="640.0" height="430.0" rx="6" fill="#fafafa" stroke="#e5e7eb" stroke-width="1"/>
-<text x="85.0" y="112.0" font-size="13.5" fill="#191919" text-anchor="start" font-weight="700">Official PLE hidden-set leaderboard (82 pairs) + $0 local Gemma 4 dev subset</text>
+<text x="85.0" y="112.0" font-size="13.5" fill="#191919" text-anchor="start" font-weight="700">Official PLE hidden-set leaderboard (82 pairs) + $0 local dev subset</text>
 <line x1="85.0" y1="560.0" x2="725.0" y2="560.0" stroke="#e5e7eb" stroke-width="1"/>
 <text x="75.0" y="564.0" font-size="12" fill="#5c6370" text-anchor="end" font-weight="400">0.0</text>
 <line x1="85.0" y1="490.6" x2="725.0" y2="490.6" stroke="#e5e7eb" stroke-width="1"/>
@@ -124,11 +124,11 @@
 <rect x="453.0" y="140.0" width="262.0" height="42.0" rx="5" fill="#ffffff" stroke="#257de0" stroke-width="1.4"/>
 <text x="462.0" y="157.0" font-size="11" fill="#257de0" text-anchor="start" font-weight="700">Stage 2 target: google-cloud/gemini-4-neon</text>
 <text x="462.0" y="173.0" font-size="10.5" fill="#5c6370" text-anchor="start" font-weight="400">Published range: 0.450-0.525 ($8.78-$19.89/task)</text>
-<rect x="111.0" y="549.6" width="12" height="12" rx="2" fill="#00b894" stroke="#191919" stroke-width="1.5"/>
-<line x1="124.0" y1="549.6" x2="179.0" y2="390.1" stroke="#191919" stroke-width="1"/>
-<rect x="179.0" y="334.6" width="274.0" height="56.0" rx="5" fill="#ffffff" stroke="#00b894" stroke-width="1.5"/>
-<text x="188.0" y="354.7" font-size="10.5" fill="#191919" text-anchor="start" font-weight="700">plumbwright local dev artifacts (Gemma 4 26B Q4)</text>
-<text x="188.0" y="372.0" font-size="10.5" fill="#191919" text-anchor="start" font-weight="400">$0 API | 11/29 checks tasks: 0.0063 mean</text>
+<rect x="111.0" y="550.0" width="12" height="12" rx="2" fill="#00b894" stroke="#191919" stroke-width="1.5"/>
+<line x1="124.0" y1="550.0" x2="179.0" y2="390.1" stroke="#191919" stroke-width="1"/>
+<rect x="179.0" y="334.6" width="296.0" height="56.0" rx="5" fill="#ffffff" stroke="#00b894" stroke-width="1.5"/>
+<text x="188.0" y="354.7" font-size="10.5" fill="#191919" text-anchor="start" font-weight="700">plumbwright $0 dev artifacts (Gemma 4 + Qwen3)</text>
+<text x="188.0" y="372.0" font-size="10.5" fill="#191919" text-anchor="start" font-weight="400">$0 API | 12/12 checks tasks: 0.0058 mean</text>
 <text x="188.0" y="388.0" font-size="10.5" fill="#5c6370" text-anchor="start" font-weight="400">(0.0024 over all 29; not hidden set)</text>
 <circle cx="153.0" cy="150.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
 <text x="165.0" y="154.0" font-size="11.2" fill="#191919" text-anchor="start" font-weight="400">Gemini 4 Neon (official hidden set)</text>
@@ -141,7 +141,7 @@
 <rect x="148.0" y="225.0" width="10.0" height="10.0" rx="2" fill="#00b894" stroke="#191919" stroke-width="1.2"/>
 <text x="165.0" y="234.0" font-size="11.2" fill="#191919" text-anchor="start" font-weight="400">plumbwright $0 local dev subset</text>
 <rect x="810.0" y="130.0" width="470.0" height="430.0" rx="6" fill="#fafafa" stroke="#e5e7eb" stroke-width="1"/>
-<text x="810.0" y="112.0" font-size="13.5" fill="#191919" text-anchor="start" font-weight="700">Local Gemma 4 26B dev artifacts: token spend per task (11 measured)</text>
+<text x="810.0" y="112.0" font-size="13.5" fill="#191919" text-anchor="start" font-weight="700">Local $0 PLE dev artifacts: token spend per task (12/12 checks)</text>
 <line x1="810.0" y1="130.0" x2="810.0" y2="560.0" stroke="#e5e7eb" stroke-width="1"/>
 <text x="810.0" y="580.0" font-size="11.5" fill="#5c6370" text-anchor="middle" font-weight="400">0.0M</text>
 <line x1="904.0" y1="130.0" x2="904.0" y2="560.0" stroke="#e5e7eb" stroke-width="1"/>
@@ -180,8 +180,10 @@
 <text x="1135.9" y="357.3" font-size="11" fill="#5c6370" text-anchor="end" font-weight="400">flush-plan (11 forfeits)</text>
 <circle cx="1053.3" cy="332.9" r="6.5" fill="#f47230" stroke="#ffffff" stroke-width="1.8"/>
 <text x="1063.3" y="325.9" font-size="11" fill="#5c6370" text-anchor="start" font-weight="400">mep-routing (ERR_EXEC)</text>
+<circle cx="814.7" cy="547.8" r="6.5" fill="#f47230" stroke="#ffffff" stroke-width="1.8"/>
+<text x="824.7" y="537.8" font-size="11" fill="#5c6370" text-anchor="start" font-weight="400">mep-offset (Qwen3, 4m)</text>
 <circle cx="832.9" cy="154.3" r="6.5" fill="#d63031" stroke="#ffffff" stroke-width="1.8"/>
-<text x="843.9" y="158.3" font-size="11" fill="#5c6370" text-anchor="start" font-weight="400">site-model (0.000, 192m, 5 calls)</text>
+<text x="843.9" y="158.3" font-size="11" fill="#5c6370" text-anchor="start" font-weight="400">site-model (192m, 5 calls)</text>
 <circle cx="1097.1" cy="486.2" r="6.5" fill="#9ca3af" stroke="#ffffff" stroke-width="1.8"/>
 <circle cx="1026.0" cy="490.3" r="6.5" fill="#9ca3af" stroke="#ffffff" stroke-width="1.8"/>
 <circle cx="1096.9" cy="445.0" r="6.5" fill="#9ca3af" stroke="#ffffff" stroke-width="1.8"/>
@@ -197,5 +199,5 @@
 <text x="1157.0" y="221.0" font-size="11" fill="#191919" text-anchor="start" font-weight="400">Runaway IFC (0)</text>
 <circle cx="1146.0" cy="236.0" r="5" fill="#9ca3af"/>
 <text x="1157.0" y="240.0" font-size="11" fill="#191919" text-anchor="start" font-weight="400">Empty (0)</text>
-<text x="40.0" y="658.0" font-size="12" fill="#5c6370" text-anchor="start" font-weight="400">Totals on 11 measured local PLE checks tasks: 14.87h GPU wall-clock ($0 API spend), 16.97M prompt (14.28M cached), 1.17M output. Leaderboard snapshot: 2026-12-27.</text>
+<text x="40.0" y="658.0" font-size="12" fill="#5c6370" text-anchor="start" font-weight="400">Totals across all 12/12 checks tasks: 14.94h Colab GPU ($0 API spend), 999 tool calls, 16.99M prompt (14.30M cached), 1.18M output. Leaderboard: 2026-12-27.</text>
 </svg>

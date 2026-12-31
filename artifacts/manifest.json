@@ -1,18 +1,18 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-31T03:45:15Z",
+  "created": "2026-12-31T20:12:53Z",
   "harness": {
     "name": "plumbwright",
-    "model_api": "google-cloud/gemma-4-26b",
-    "tree": "4f05dab2a3fa3294f8ecc1c67052b8e8926c55fd9bae2480022d31c38f44af64",
+    "model_api": "openai-compatible/qwen3-8b",
+    "tree": "266bf4f35698492f5edd13e90da638877d518ed15b3ae5f7640e6cddb55b97bc",
     "files": {
       ".gitignore": "100644 df8eb1b5baa0c7d1748b8c9385a1cf73a91b898b",
       "BENCHMARKS.md": "100644 6756a2af278680657b3feaff55e990ce59f46880",
       "LICENSE": "100644 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
       "PLAYBOOK.md": "100644 83fa2cc5726ed0072c79c4c628eac74dd52c3107",
       "README.md": "100644 1f5a4a595adf4c7505aa2ee0283dcd2fba84132a",
-      "WRITEUP.md": "100644 7170cfbaa47e20093503ddf42de54b981e438582",
+      "WRITEUP.md": "100644 b1303f1a3506e37313bf377a0f67a15f3dd94291",
       "bench/__init__.py": "100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
       "bench/failures.py": "100644 5e9543afa8fe0a010f004c564d9a5c42996cbb73",
       "bench/figures.py": "100644 694d0d95f063a6859e4182efc0a17f2cddc5daeb",
@@ -46,6 +46,12 @@
       "figures/failure_breakdown.svg": "100644 43fca5f0a840627618175944bdcda878c0f57243",
       "figures/leaderboard_frontier.png": "100644 384fad1d5c8e1a39256982f39508bac215286231",
       "figures/leaderboard_frontier.svg": "100644 7ec9a743ea06e697a0986e54166fd72f3f8744f8",
+      "figures/ple_checks_gemma4.png": "100644 dc62bc0a21c853124cf442490b7a14c4ef74dff9",
+      "figures/ple_checks_gemma4.svg": "100644 99b794da9e372d10057b9b9dcac7d519b40a727b",
+      "figures/ple_dev29_failure_breakdown.png": "100644 e8d72d4c8a3f30471f8fab1a17de7fb56d433929",
+      "figures/ple_dev29_failure_breakdown.svg": "100644 2d126fcb3ff8b1cabd983fa5f152c2216135f1e6",
+      "figures/score_vs_cost.png": "100644 5722276bc2957390a0e8c4421baaf4cf4ede8962",
+      "figures/score_vs_cost.svg": "100644 fe4f695776ef98af98df9933841a5eeac7277f78",
       "harness.py": "100644 f0350e97a977ea956525946ace6c77469c14b8d5",
       "plumbwright/__init__.py": "100644 ba4a80009fabc6de0cc64c5aef79e4cd36cca56a",
       "plumbwright/agent.py": "100644 35dd04524a74f9ac16631d24ee6bca8cd266e534",
@@ -63,7 +69,7 @@
       "pyproject.toml": "100644 455ab35c409a78700ea378bd8b16dfa72186721b",
       "requirements.txt": "100644 4baede7414872cb72fdf79a431718005ca6bbc9f",
       "serve.py": "100644 e6893e2cae96d0a2555c064390171c0b17dea875",
-      "submission.yaml": "100644 db8a9d8add1e169ec03c3d70f2a77b2883c7fd7f",
+      "submission.yaml": "100644 5ecdc1f885fe0a04fee1c094221426fc38eea1df",
       "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40",
       "tests/__init__.py": "100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
       "tests/fakes.py": "100644 9f75f6c9bbf1a2907ea090172d0a02aec14df43a",
@@ -77,7 +83,7 @@
       "tests/test_review_findings.py": "100644 d26eaca5f037867edf682dfe2f22f680a2b9aa85",
       "tests/test_units.py": "100644 f2e90ac56f07c1457b56593dc89a06497c3aaca0"
     },
-    "commit": "8890b54b35aa20ec9dc5a442d248a1965245ed3a",
+    "commit": "40c1f487b36e10d9c781ff52f166ab64bf3ae263",
     "dirty": false
   },
   "tasks": {
@@ -216,16 +222,30 @@
       "skipped": []
     },
     "data-hall-mep-routing": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "batch-c",
       "trial": "data-hall-mep-routing__TxSgbvh",
       "ended": "ok",
       "reward": 0.0,
       "tree": "4f05dab2a3fa3294f8ecc1c67052b8e8926c55fd9bae2480022d31c38f44af64",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {
         "app/files/dc_model__hall_seed000_d000__mep_routing/output/solution.py": "88f6d2292ed9f9bf0e4fca27093d95ad30383c4c"
       },
       "final_message": "c883792f2ec046d145c2a81a7bafb9898284fc57",
+      "deleted": [],
+      "skipped": []
+    },
+    "data-hall-mep-routing-offset": {
+      "run": "qwen3-8b-ple",
+      "trial": "data-hall-mep-routing-offset__F6uDAR5",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "266bf4f35698492f5edd13e90da638877d518ed15b3ae5f7640e6cddb55b97bc",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "app/files/dc_model__hall_seed005_d100__mep_routing/output/solution.py": "5fb735f8a9727f34d0b86731b275108f1b295a66"
+      },
+      "final_message": "a7901cd93d2979a237d00ff9f32740cc39bce287",
       "deleted": [],
       "skipped": []
     }

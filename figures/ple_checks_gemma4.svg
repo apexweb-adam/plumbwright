@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 680" width="1280" height="680" font-family="Liberation Sans, Arial, Helvetica, sans-serif"><rect width="1280" height="680" fill="#ffffff"/>
+<text x="40.0" y="42.0" font-size="21" fill="#191919" text-anchor="start" font-weight="700">PLE dev checks subset on local Gemma 4 26B-A4B-it (Q4_K_M, llama.cpp, 32k ctx)</text>
+<text x="40.0" y="68.0" font-size="13.5" fill="#666666" text-anchor="start" font-weight="400">11 measured tasks (commit 8890b54, $0 API spend, 100/25 call budget): 8 delivered files, 1 scored (0.070), mean 0.0063 measured / 0.0024 over 29</text>
+<rect x="40.0" y="88.0" width="13.0" height="13.0" rx="3" fill="#00b894" stroke="none" stroke-width="1"/>
+<text x="59.0" y="99.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">Partial score (0.070)</text>
+<rect x="211.5" y="88.0" width="13.0" height="13.0" rx="3" fill="#257de0" stroke="none" stroke-width="1"/>
+<text x="230.5" y="99.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">Valid zip, 0 score</text>
+<rect x="363.5" y="88.0" width="13.0" height="13.0" rx="3" fill="#f47230" stroke="none" stroke-width="1"/>
+<text x="382.5" y="99.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">Delivered, exec/forfeit/valid=0</text>
+<rect x="600.0" y="88.0" width="13.0" height="13.0" rx="3" fill="#d63031" stroke="none" stroke-width="1"/>
+<text x="619.0" y="99.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">Runaway output + IFC_INVALID</text>
+<rect x="817.0" y="88.0" width="13.0" height="13.0" rx="3" fill="#b4b4b4" stroke="none" stroke-width="1"/>
+<text x="836.0" y="99.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">No submission (compaction + cap)</text>
+<text x="40.0" y="132.0" font-size="13" fill="#666666" text-anchor="start" font-weight="700">Task (11 of 12 checks measured)</text>
+<text x="258.0" y="132.0" font-size="13" fill="#666666" text-anchor="start" font-weight="700">Runtime (minutes) &amp; deterministic grader outcome</text>
+<line x1="258.0" y1="142.0" x2="258.0" y2="591.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="258.0" y="611.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0m</text>
+<line x1="325.5" y1="142.0" x2="325.5" y2="591.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="325.5" y="611.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">50m</text>
+<line x1="393.0" y1="142.0" x2="393.0" y2="591.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="393.0" y="611.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">100m</text>
+<line x1="460.5" y1="142.0" x2="460.5" y2="591.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="460.5" y="611.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">150m</text>
+<line x1="528.0" y1="142.0" x2="528.0" y2="591.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="528.0" y="611.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">200m</text>
+<text x="248.0" y="166.0" font-size="12.5" fill="#191919" text-anchor="end" font-weight="600">data-hall-device-takeoff</text>
+<rect x="258.0" y="152.0" width="111.8" height="20.0" rx="4" fill="#00b894" stroke="none" stroke-width="1"/>
+<text x="377.8" y="166.0" font-size="11.5" fill="#191919" text-anchor="start" font-weight="700">83m | 0.070 (p=4/23, h=4/14)</text>
+<text x="248.0" y="207.0" font-size="12.5" fill="#191919" text-anchor="end" font-weight="400">wind-diaphragm-shear</text>
+<rect x="258.0" y="193.0" width="37.2" height="20.0" rx="4" fill="#257de0" stroke="none" stroke-width="1"/>
+<text x="303.2" y="207.0" font-size="11.5" fill="#666666" text-anchor="start" font-weight="400">28m | 0.000 valid, checker+hand-in</text>
+<text x="248.0" y="248.0" font-size="12.5" fill="#191919" text-anchor="end" font-weight="400">division-26-specifications</text>
+<rect x="258.0" y="234.0" width="89.2" height="20.0" rx="4" fill="#257de0" stroke="none" stroke-width="1"/>
+<text x="355.2" y="248.0" font-size="11.5" fill="#666666" text-anchor="start" font-weight="400">66m | 0.000 valid, 0 reg forfeit</text>
+<text x="248.0" y="289.0" font-size="12.5" fill="#191919" text-anchor="end" font-weight="400">mv-conveyance-study</text>
+<rect x="258.0" y="275.0" width="94.3" height="20.0" rx="4" fill="#257de0" stroke="none" stroke-width="1"/>
+<text x="360.3" y="289.0" font-size="11.5" fill="#666666" text-anchor="start" font-weight="400">70m | 0.000 valid, 0/5 reg forfeit</text>
+<text x="248.0" y="330.0" font-size="12.5" fill="#191919" text-anchor="end" font-weight="400">heat-rejection-life-cycle-cost</text>
+<rect x="258.0" y="316.0" width="71.8" height="20.0" rx="4" fill="#f47230" stroke="none" stroke-width="1"/>
+<text x="337.8" y="330.0" font-size="11.5" fill="#666666" text-anchor="start" font-weight="400">53m | 0.000 valid=0, checker ran</text>
+<text x="248.0" y="371.0" font-size="12.5" fill="#191919" text-anchor="end" font-weight="400">cooling-water-flush-plan</text>
+<rect x="258.0" y="357.0" width="134.1" height="20.0" rx="4" fill="#f47230" stroke="none" stroke-width="1"/>
+<text x="400.1" y="371.0" font-size="11.5" fill="#666666" text-anchor="start" font-weight="400">99m | 0.000 11 reg forfeits</text>
+<text x="248.0" y="412.0" font-size="12.5" fill="#191919" text-anchor="end" font-weight="400">data-hall-mep-routing</text>
+<rect x="258.0" y="398.0" width="146.5" height="20.0" rx="4" fill="#f47230" stroke="none" stroke-width="1"/>
+<text x="412.5" y="412.0" font-size="11.5" fill="#666666" text-anchor="start" font-weight="400">108m | 0.000 ERR_EXEC (line 64)</text>
+<text x="248.0" y="453.0" font-size="12.5" fill="#191919" text-anchor="end" font-weight="400">data-center-site-model</text>
+<rect x="258.0" y="439.0" width="259.4" height="20.0" rx="4" fill="#d63031" stroke="none" stroke-width="1"/>
+<text x="525.4" y="453.0" font-size="11.5" fill="#666666" text-anchor="start" font-weight="400">192m | 0.000 IFC_INVALID (5 calls)</text>
+<text x="248.0" y="494.0" font-size="12.5" fill="#191919" text-anchor="end" font-weight="400">roof-deck-design</text>
+<rect x="258.0" y="480.0" width="62.9" height="20.0" rx="4" fill="#b4b4b4" stroke="none" stroke-width="1"/>
+<text x="328.9" y="494.0" font-size="11.5" fill="#666666" text-anchor="start" font-weight="400">47m | 0.000 no submission (6 comp)</text>
+<text x="248.0" y="535.0" font-size="12.5" fill="#191919" text-anchor="end" font-weight="400">seismic-diaphragm-shear</text>
+<rect x="258.0" y="521.0" width="59.5" height="20.0" rx="4" fill="#b4b4b4" stroke="none" stroke-width="1"/>
+<text x="325.5" y="535.0" font-size="11.5" fill="#666666" text-anchor="start" font-weight="400">44m | 0.000 no submission (8 comp)</text>
+<text x="248.0" y="576.0" font-size="12.5" fill="#191919" text-anchor="end" font-weight="400">frame-extension-method</text>
+<rect x="258.0" y="562.0" width="137.7" height="20.0" rx="4" fill="#b4b4b4" stroke="none" stroke-width="1"/>
+<text x="403.7" y="576.0" font-size="11.5" fill="#666666" text-anchor="start" font-weight="400">102m | 0.000 no submission (14 comp)</text>
+<text x="895.0" y="132.0" font-size="13" fill="#666666" text-anchor="start" font-weight="700">Token profile: prompt vs output (k)</text>
+<rect x="895.0" y="155.0" width="345.0" height="390.0" rx="6" fill="#fafafa" stroke="#e4e4e4" stroke-width="1"/>
+<line x1="895.0" y1="155.0" x2="895.0" y2="545.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="895.0" y="563.0" font-size="11.5" fill="#666666" text-anchor="middle" font-weight="400">0.0M</text>
+<line x1="964.0" y1="155.0" x2="964.0" y2="545.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="964.0" y="563.0" font-size="11.5" fill="#666666" text-anchor="middle" font-weight="400">0.5M</text>
+<line x1="1033.0" y1="155.0" x2="1033.0" y2="545.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="1033.0" y="563.0" font-size="11.5" fill="#666666" text-anchor="middle" font-weight="400">1.0M</text>
+<line x1="1102.0" y1="155.0" x2="1102.0" y2="545.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="1102.0" y="563.0" font-size="11.5" fill="#666666" text-anchor="middle" font-weight="400">1.5M</text>
+<line x1="1171.0" y1="155.0" x2="1171.0" y2="545.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="1171.0" y="563.0" font-size="11.5" fill="#666666" text-anchor="middle" font-weight="400">2.0M</text>
+<line x1="1240.0" y1="155.0" x2="1240.0" y2="545.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="1240.0" y="563.0" font-size="11.5" fill="#666666" text-anchor="middle" font-weight="400">2.5M</text>
+<line x1="895.0" y1="545.0" x2="1240.0" y2="545.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="887.0" y="549.0" font-size="11.5" fill="#666666" text-anchor="end" font-weight="400">0k</text>
+<line x1="895.0" y1="447.5" x2="1240.0" y2="447.5" stroke="#e4e4e4" stroke-width="1"/>
+<text x="887.0" y="451.5" font-size="11.5" fill="#666666" text-anchor="end" font-weight="400">80k</text>
+<line x1="895.0" y1="350.0" x2="1240.0" y2="350.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="887.0" y="354.0" font-size="11.5" fill="#666666" text-anchor="end" font-weight="400">160k</text>
+<line x1="895.0" y1="252.5" x2="1240.0" y2="252.5" stroke="#e4e4e4" stroke-width="1"/>
+<text x="887.0" y="256.5" font-size="11.5" fill="#666666" text-anchor="end" font-weight="400">240k</text>
+<line x1="895.0" y1="155.0" x2="1240.0" y2="155.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="887.0" y="159.0" font-size="11.5" fill="#666666" text-anchor="end" font-weight="400">320k</text>
+<text x="1067.5" y="585.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">Total prompt tokens (millions, 84.2% KV-cached)</text>
+<text x="851" y="350.0" font-size="12" fill="#666666" text-anchor="middle" transform="rotate(-90 851 350.0)">Output tokens (thousands)</text>
+<circle cx="1135.1" cy="412.0" r="8" fill="#00b894" stroke="#ffffff" stroke-width="2"/>
+<text x="1146.1" y="405.0" font-size="11" fill="#191919" text-anchor="start" font-weight="700">takeoff (0.070)</text>
+<circle cx="1154.4" cy="503.1" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="1144.4" y="518.1" font-size="11" fill="#666666" text-anchor="end" font-weight="400">wind (checker+hand-in)</text>
+<circle cx="1172.4" cy="445.7" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="1182.4" y="448.7" font-size="11" fill="#666666" text-anchor="start" font-weight="400">div-26</text>
+<circle cx="1132.4" cy="449.8" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="1200.0" cy="468.6" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="1200.0" y="486.6" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">heat-lcc</text>
+<circle cx="1140.6" cy="372.1" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="1134.6" y="361.1" font-size="11" fill="#666666" text-anchor="end" font-weight="400">flush-plan (11 forfeit)</text>
+<circle cx="1073.0" cy="339.0" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="1082.0" y="333.0" font-size="11" fill="#666666" text-anchor="start" font-weight="400">mep-routing</text>
+<circle cx="911.6" cy="177.1" r="6" fill="#d63031" stroke="#ffffff" stroke-width="2"/>
+<text x="921.6" y="181.1" font-size="11" fill="#666666" text-anchor="start" font-weight="400">site-model (5 calls, 302k)</text>
+<circle cx="1106.1" cy="478.1" r="6" fill="#b4b4b4" stroke="#ffffff" stroke-width="2"/>
+<circle cx="1053.7" cy="481.7" r="6" fill="#b4b4b4" stroke="#ffffff" stroke-width="2"/>
+<circle cx="1106.1" cy="440.7" r="6" fill="#b4b4b4" stroke="#ffffff" stroke-width="2"/>
+<text x="1096.1" y="432.7" font-size="11" fill="#666666" text-anchor="end" font-weight="400">frame-ext (14 comp)</text>
+<text x="40.0" y="658.0" font-size="12.5" fill="#666666" text-anchor="start" font-weight="400">Totals across 11 tasks: 14.87h GPU wall-clock (Colab Tesla T4 High-RAM, $0 API spend), 16.97M prompt (14.28M cached), 1.17M output tokens.</text>
+</svg>

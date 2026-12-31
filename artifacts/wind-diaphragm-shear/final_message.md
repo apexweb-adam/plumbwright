@@ -1,0 +1,1 @@
+The lateral package for Building A2 has been completed. The `output/submission.zip` contains the `lateral_schedule.xlsx` with nine populated worksheets, `diaphragm_plan.dxf`, `constraint_register.xlsx` with registered requirements, `calculations.pdf`, and `design_basis.md`. All files have been verified to be present and contain data.

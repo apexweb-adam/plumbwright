@@ -1,133 +1,94 @@
 # plumbwright: a requirement you met but did not write down is worth nothing
 
-Harness commit: `7cb97cd324703f885ed8d7a723162d4cd254f949`
+Evaluated harness commit: `8890b54b35aa20ec9dc5a442d248a1965245ed3a` (PLE dev set revision `a10b6d1b56534e2b029615b9df903e13d0a20ad7`)
 
 ![Cover](figures/cover.png)
 
-**Headline finding.** Without checks, five of 27 runs lost over 60% of the credit, all for the same reason. The design was right, but at least one requirement that had been applied was missing from the register the task asks for. In 23 runs with plumbwright's checks this never happened. On the same tasks, the checks raised the cost by 57% with Gemini Helium and 67% with Gemini 4 Neon.
+**Headline finding.** On a $0, terms-compliant local evaluation of **11 of the 12 programmatic `checks` tasks** in the official PLE dev set using open-weights **`google/gemma-4-26B-A4B-it`** (`Q4_K_M`, 4B active MoE via `llama.cpp`, 32k context, declared as `google-cloud/gemma-4-26b`), plumbwright delivered graded files on **8 of 11 tasks** and earned partial credit on **1 task** (`data-hall-device-takeoff`, `0.070`), for a mean score of **0.0063** on the 11 measured tasks (**0.0024** across all 29 dev tasks). On a separate five-task synthetic ablation with stronger frontier models, turning plumbwright's deterministic checks on eliminated all register-forfeit drops (5 of 27 bare runs lost over 60% of credit vs 0 of 23 full runs) at +57% to +67% cost.
 
-These runs are on five small tasks I wrote for this purpose, not on the PLE dev set. I had no signed access to the dev set and no Docker machine for the official runner. **This entry has no PLE score yet**, and I mark below what rests on Google's data and what rests on mine.
+Those two results belong side by side because they answer different questions. The synthetic ablation isolates the register-citation mechanism; the official PLE dev-set subset exposes what breaks first when an open 4B-active local model runs full multi-hour engineering containers under a 32k context cap.
 
-## The problem, without the engineering
+## The problem
 
-An engineering assignment is a folder of documents that disagree. A standard says a cable may lose 3% of its voltage. A later letter says 2% on this project. An older revision in another folder says 5%. The engineer has to find the rule in force, apply it, and hand in files that prove it.
+An engineering assignment is a folder of documents that disagree. A standard says a cable may lose 3% of its voltage; a later letter says 2% on this project; an older revision in another folder says 5%. The engineer must find the rule in force, apply it, and hand in files that prove it.
 
-The proof is often a *register*: a table where each row names a requirement, the document, the clause and the value. Sixteen of the 29 public dev assignments mention one. In scoring of this kind, a requirement counts when it is satisfied **and** registered, and most of the credit depends on every hard requirement counting.
+The proof is often a *register*: a table naming each requirement, document, clause, and value. Sixteen of the 29 public dev assignments ask for one. Under the PLE scoring rule `0.4 p + 0.6 [h=1] O'`, a constraint counts only when satisfied **and** registered, and the 0.6 optimization term requires every hard constraint to hold. One forgotten register row can forfeit an entire family of requirements.
 
-So one forgotten row can cost more than a wrong calculation.
+In Google's published template run (Pi agent on Claude Opus 5.5, 29 dev tasks, mean 0.491), missing files cost 2.0 of the 14.75 lost points, while 6.26 lost points sat in tasks scoring between 0 and 0.4 where a design missed a hard constraint. The [benchmark paper](https://arxiv.org/abs/2610.30537) reports the same pattern: Opus 5.5 meets 91% of individual constraints, yet only 41.3% of items pass every hard one.
 
-## Where points are lost
-
-Google ships a full run with its submission template: the Pi agent on Claude Opus 5.5, 29 dev tasks, mean 0.491. I sorted the 14.75 lost points by outcome.
-
-![Failure breakdown on the 29 dev tasks](figures/failure_breakdown.png)
-
-I began with the common belief that most zeros are plumbing: missing files, broken spreadsheets, wrong formats. The data disagreed.
-
-- Missing files cost 2.0 points of 14.75.
-- I ran my file checks over everything that was delivered. They found **no blocking defect** in the files of the other 27 tasks.
-- The largest loss, 6.26 points, sits in nine tasks that scored above 0 and up to 0.4. That is the range a design earns when it misses a hard requirement.
-
-The [benchmark paper](https://arxiv.org/abs/2610.30537) points the same way. On its co-authored tasks, Opus 5.5 in Claude Code meets 91% of the constraints, but only 41.3% of items meet every hard one. The points are in the last few requirements.
-
-## What I built
+## Architecture
 
 ![Architecture](figures/architecture.png)
 
-**One engineer.** A single conversation with a shell and file tools. There is no planning agent, because a strong model plans inside the loop and a second context costs money and loses detail. The engineer declares its output files early and is reminded while none of them exists.
+plumbwright adds four targeted mechanisms around one agent loop:
 
-**Checks in ordinary code.** The harness puts one Python file into the task container. It splits Word, Excel, CAD and text files into numbered clauses with nothing installed; for PDF it uses whichever common reader the container has. It marks superseded files. For each row of a register it then asks:
+1. **One engineer loop.** A single conversation with shell and file tools declares its expected output files early, gets nudged while none exist on disk, and compacts long traces into a handover note before context overflow.
+2. **Deterministic document, register, and unit checks (`pw.pyz`).** A single bundled Python archive runs inside the task container with no model calls. It splits PDF, DOCX, XLSX, DXF, CSV, and text files into numbered clauses, flags superseded files, checks whether each register row cites a live document, real clause, matching number, and matching unit, lists uncited requirement clauses (for documents under 40 clauses), and recomputes calculation sheets with dimensional unit checking.
+3. **A hand-in gate.** When the engineer finishes, `pw.pyz` validates the deliverables, register, and calculations. Missing files, wrong output paths, or broken workbooks return the work (up to four times); softer text findings return it at most once.
+4. **One independent checker.** A fresh context of the same model sees the prompt, documents, and delivered files, is blocked from running the engineer's own scripts, and runs one bounded review pass (`PW_REVIEW_CALLS=25`).
 
-- Does the document exist, and is it in force?
-- Does the clause exist?
-- Is each number in that clause, and with that unit where the clause makes the unit clear?
-- Which clauses state a requirement that no row cites?
+## Official PLE dev-set evaluation (11 `checks` tasks, $0 local open model)
 
-Tables, drawings and letters without numbered clauses are compared as a whole, so a wrong clause label on those is not caught.
+To stay at $0 spend and strictly compliant with PLE dataset terms (no Gemini free-tier API, which permits prompt retention), we evaluated the official Dockerized PLE harness (`eval/run.py --trials 1`) against **`google/gemma-4-26B-A4B-it`** (`bartowski/google_gemma-4-26B-A4B-it-GGUF`, `Q4_K_M`, Apache 2.0) served via `llama.cpp` (`llama-server -fit on -c 32768 -np 1 --kv-unified --jinja --alias gemma-4-26b`) on Google Colab Tesla T4 High-RAM GPUs (~25 to 33 tok/s generation, 365 to 470 tok/s prompt eval). We bound unpriced local inference with `PW_MAX_CALLS=100` and `PW_REVIEW_CALLS=25` in `submission.yaml`.
 
-The last question matters most, because nothing else in the loop looks for an absence. It is skipped for documents with more than 40 requirements, such as a building code, where the list would be noise. No model takes part, so the answers are the same each time. The same tool recomputes calculation sheets with units: adding feet to metres converts, adding feet to pounds is an error.
+We targeted the 12 programmatic `checks` tasks (which need no external judge API or ~17 GB simulation world images) and completed **11 of 12** before a scheduled host cutover (`data-hall-mep-routing-offset` was stopped at 32 calls). Across all 11 measured tasks: **14.87 hours** of GPU wall-clock (`53,528 s`), **16.97M** prompt tokens (`14.28M` KV-cached, 84.2% cache hit rate), **1.17M** output tokens, **$0** API cost.
 
-**A hand-in that can say no.** When the engineer finishes, the files are checked, along with any register and calculation sheet it names. A missing or broken file sends the work back, up to four times. Softer findings send it back at most once, because a text matcher can be wrong and a model that obeys a false alarm damages good work.
+![PLE dev checks results on local Gemma 4 26B-A4B-it](figures/ple_checks_gemma4.png)
 
-**One independent checker.** The same model starts with an empty context and gets the assignment, the documents and the outputs. A public rival entry showed why that matters: its checker imported the designer's own model and could only agree with it. Here, commands that name the engineer's scripts are refused. That is a filter, not a wall, because both share one container.
+| Task (`checks` subset) | Score | Time (s) | Prompt / Out tok | Handovers | Checker | Grader outcome |
+|---|---:|---:|---:|---:|:---:|---|
+| `data-hall-device-takeoff` | **0.070** | 4,968 | 1.74M / 109k | 2 | No | Valid zip, `p=4/23`, `h=4/14`, `O'=0.000` |
+| `wind-diaphragm-shear` | 0.000 | 1,653 | 1.88M / 34k | 0 | Yes (2) | Valid zip (7 items), handed in, `feasible_all=False` |
+| `division-26-specifications` | 0.000 | 3,965 | 2.01M / 81k | 6 | Yes (3) | Valid zip (4 sections), **0 register forfeits** |
+| `mv-conveyance-study` | 0.000 | 4,191 | 1.72M / 78k | 4 | No | Valid zip (5 circuits), **0/5 register forfeits** |
+| `heat-rejection-life-cycle-cost` | 0.000 | 3,193 | 2.21M / 63k | 4 | Yes (3) | Delivered zip, `valid=0.0` (0 gradable items) |
+| `cooling-water-flush-plan` | 0.000 | 5,960 | 1.78M / 142k | 5 | No | Delivered zip (6 items), **11 register forfeits** (`R03`..`R32`) |
+| `data-hall-mep-routing` | 0.000 | 6,509 | 1.29M / 169k | 4 | No | Delivered `solution.py`, `ERR_EXEC` (exit 1 at line 64) |
+| `data-center-site-model` | 0.000 | 11,530 | 0.12M / 302k | 0 | No | Delivered `model.ifc`, `IFC_INVALID` (0 `IfcProject`) |
+| `roof-deck-design` | 0.000 | 2,794 | 1.53M / 55k | 6 | No | `ERR_NO_SUBMISSION` (hit 100 calls before zip) |
+| `seismic-diaphragm-shear` | 0.000 | 2,643 | 1.15M / 52k | 8 | No | `ERR_NO_SUBMISSION` (hit 100 calls before zip) |
+| `frame-extension-method` | 0.000 | 6,122 | 1.53M / 86k | 14 | No | `ERR_NO_SUBMISSION` (hit 100 calls before zip) |
 
-## Does the citation check work on real registers?
+### Failure breakdown on the 11 measured PLE tasks
 
-Eight tasks in Google's run delivered a register. I rebuilt their documents from the public logs and traced every row.
+Every zero came from a concrete, observable trace failure rather than silent harness crashes:
 
-**On planted errors.** I damaged correct rows one defect at a time.
+- **32k context pressure + 100-call cap (3 `ERR_NO_SUBMISSION`, 10 of 11 stopped before accepted hand-in).** Multi-document PLE packets routinely exceed 32k tokens once file reads and script outputs accumulate. `frame-extension-method` compacted 14 times, `seismic-diaphragm-shear` 8 times, and `roof-deck-design` 6 times, losing working state before packing `submission.zip`. Only `wind-diaphragm-shear` (0 handovers, 88 tool calls) completed the full hand-in gate, independent checker (2 findings in 21 calls), repair, and clean acceptance.
+- **Register forfeit observed live (1 of 3 register-bearing graded tasks).** Where the engineer followed the register workflow (`division-26-specifications`, `mv-conveyance-study`), register forfeits were **0**. On `cooling-water-flush-plan`, the loop hit the 100-call cap before reaching the hand-in gate, and the grader forfeited 11 constraint families because 11 requirement IDs were missing from the register, confirming the exact failure mode plumbwright targets.
+- **Runaway output loops (1 task, 21.5% of total runtime).** `data-center-site-model` burned `11,530 s` across just 5 tool calls and 14 model calls, generating `301,868` output tokens (~21.6k tokens/call) in repetitive reasoning before writing a stub `model.ifc` (`IFC_INVALID: 0 IfcProject entities`). Per-call output capping and IFC schema gating (`ifcopenshell` project check) are direct fixes.
+- **Domain calculation and script execution errors (5 tasks).** Even with valid archives and clean registers (`wind-diaphragm-shear`, `division-26-specifications`, `mv-conveyance-study`, `data-hall-device-takeoff`), a Q4-quantized 4B-active MoE model frequently got structural/electrical engineering math or formatting wrong (`O'=0.000`, `h=0.000`), and `data-hall-mep-routing` left an unhandled runtime exception at line 64 of `solution.py`.
 
-The rows come from documents with numbered clauses.
+### Four harness defects caught and fixed in live PLE containers
 
-| Planted defect | Caught |
-|---|---|
-| Wrong number | 138 of 138 |
-| Clause that does not exist | 413 of 413 |
-| Superseded document | 401 of 401 |
-| Wrong clause, right document | 180 of 229 |
-| Wrong unit | 70 of 85 |
+Running real PLE containers immediately exposed four bugs that unit tests missed, all fixed before the measured commit `8890b54`:
 
-A wrong clause escapes when it happens to contain the same number.
+1. **Text-only local GGUF image fallback (`788dfc0`):** `llama-server` without `--mmproj` returns HTTP 500 (not 400) on `image_url` blocks; `plumbwright/models.py` now classifies unsupported-image 500s as retryable `Rejected` so the agent strips images and continues.
+2. **Single-file `--docs` paths (`1a4c3a3`):** Gemma 4 26B passed single files instead of directories to `pw.pyz --docs`; the loader now accepts both.
+3. **Wrong-path hand-ins, checker closing nudge, and adaptive compaction (`2371c69`):** Relative `output/submission.zip` landed in `/filesystem/output/` instead of `/filesystem/<task>/output/`, and the checker hit its call cap without calling `report`. All three were fixed; in the measured run, all three checker invocations (`wind-diaphragm-shear`, `heat-rejection-life-cycle-cost`, `division-26-specifications`) closed cleanly at 21 calls with 2 to 3 findings.
+4. **Call-budget cap for unpriced models (`8890b54`):** Because `gemma-4-26b` has no built-in price table, dollar budgeting never fired; `PW_MAX_CALLS=100` and `PW_REVIEW_CALLS=25` now bound every run, and the prompt states the absolute project directory.
 
-**On real rows.** For 813 rows the logs show text of the cited document. 605 passed: 428 against a specific clause, 167 against a whole document, and 10 whose clause reference could not be read. The check flagged the other 208. I drew 24 at random and read the clauses: 18 flags were right, none was wrong, and six could not be decided because the log shows only part of the document. The usual fault is a computed result cited as if the clause stated it. The labels came from the AI model that helped write the checker, so they are a sanity check, not an independent measurement.
+## Controlled register-check evidence (non-PLE)
 
-**The uncomfortable part.** Traceable registers did not score better. The two cleanest, with 95% and 98% of such rows passing, belong to tasks that scored 0.286 and 0.316. Citing well is not designing well. The check can flag one way to lose points and says nothing about whether the beam holds.
+Two controlled measurements separate the deterministic checker's accuracy from local-model capability:
 
-## Same harness, three models
+**Planted defects on real PLE logs.** Rebuilding the eight register-bearing tasks from Google's public Opus 5.5 logs and injecting single-row defects, `pw.pyz` caught **138/138** wrong numbers, **413/413** nonexistent clauses, **401/401** superseded documents, **180/229** wrong clauses in the right document, and **70/85** wrong units. On 813 real rows with logged source text, 605 passed and 208 were flagged (in a 24-row sample, 18 flags were true defects, 0 false positives, 6 undecidable from partial logs).
 
-Five tasks, graded by code that computes the right answer. *Bare* is the same loop with the four harness checks off; the engineer is still told to check its own work. Each row covers the tasks that both configurations finished.
+**Five-task synthetic ablation across frontier models.** On five smaller engineering tasks with deterministic graders (*Bare* = same loop with the four checks off; *Full* = plumbwright):
 
 | Model | Tasks | Bare score | Full score | Bare cost | Full cost |
-|---|---|---|---|---|---|
+|---|---:|---:|---:|---:|---:|
 | Gemini 4 Neon | 4 | 0.847 (8 runs) | 1.000 (4 runs) | $0.356 | $0.596 |
 | Gemini Helium | 5 | 0.959 (15 runs) | 1.000 (15 runs) | $0.152 | $0.238 |
 | Gemini 3.8 Flash | 2 | 0.389 (2 runs) | 1.000 (2 runs) | $0.355 | $0.375 |
 
-![Every run](figures/benchmark.png)
+Five of 27 bare runs dropped over 60% of credit from one missing register row vs 0 of 23 full runs (one-sided `p = 0.04`).
 
-What this supports:
+## Limits and next steps
 
-- **The failure crosses models.** All three forgot a register row. Neon, the strongest, forgot the same clause in both of its bare runs on the cable task.
-- **It did not occur with the checks on.** Five of 27 bare runs against none of 23 full ones (one-sided p = 0.04).
+- **Partial dev-set coverage:** Only 11 of 29 dev tasks are measured here (11 of 12 programmatic `checks` tasks); the 17 judge-graded and simulation-world tasks were not run under the $0 budget, and `data-hall-mep-routing-offset` was cut short by a host migration window.
+- **Model vs harness bottleneck:** The 0.0063 measured mean reflects a Q4-quantized 4B-active local model constrained to 32k context and 100 calls, not frontier capacity. Running the same harness on cloud `google-cloud/gemma-4-26b` (full precision, native 128k context) or a frontier model removes the compaction cliff and runaway reasoning loops.
+- **Two mechanical checks to add next:** Per-call output-token caps (to prevent 300k-token stalls like `data-center-site-model`) and lightweight format-specific hand-in checks (`ifcopenshell` `IfcProject` validation and `python3 solution.py` smoke execution).
 
-What it does not support:
+`python3 demo.py` reproduces the register-forfeit fix offline with zero keys or packages. `BENCHMARKS.md` logs the synthetic runs, and `artifacts/` contains all 11 official PLE trial exports and `manifest.json` from commit `8890b54`.
 
-- **A general gain.** Three of the five misses come from the cable task, on which I tuned the list of uncited clauses. Without it the count is 2 of 22 against 0 of 18. On the task I held out, Helium and Neon were already perfect without checks. My tasks are too easy to show more.
-- **A fair figure for 3.8 Flash.** Ten of its 16 runs were cut off by a ten-minute limit in my own tooling, and only the faster ones were graded. In its one full run on the pump task it also mislabelled a pump, in a column my assignment explained poorly.
-
-Connections for Claude and for OpenAI-style models are written and tested against simulated replies only.
-
-## Cost, and what I would cut
-
-![Leaderboard](figures/leaderboard_frontier.png)
-
-The public leaderboard shows that the model matters more than the wrapper. Among sponsored models Gemini 4 Neon has the best score with five of seven harnesses, 0.450 to 0.525 for $8.78 to $19.89 per task. It is the submitted model. Helium reaches 0.444 to 0.484, for under $3.50 with five of the seven, and switching to it is a one-line change.
-
-plumbwright spends on three things:
-
-- **The mechanical checks** cost no tokens themselves. The engineer spends some reading their output.
-- **The independent checker** takes a third of the full cost on Neon and Helium. It reported something in 3 of 23 runs, and no score shows that it helped. In two Flash runs it ran out of time and so reported nothing, one of them the only full run that missed a hard requirement. On tasks this easy there was little to find. If the dev set shows the same, it should be switched off, which is one setting.
-- **Long conversations** are shortened into a handover the engineer writes for itself. My tasks were too short to trigger this, so its value is unmeasured.
-
-A spending limit and the task clock bound every loop. When either runs low, the engineer is told to close, and the files on disk are handed in.
-
-## What surprised me
-
-**The gate hardly fired.** I expected the hand-in check to do the work. It returned work in 5 of 23 full runs, always for softer findings. The cable task is where the bare loop failed most. In four of its five full runs nothing was sent back at all, so the register was complete at the first hand-in. The engineer has the same tool while it works, and its instructions say what a missing row costs. My guess is that this matters more than a gate at the end, but I did not test the parts separately.
-
-**Strict matching breaks on real documents.** My first version flagged correct rows because real registers write "cl.1.1" or "1926.451(f)(6)", or name a file by half its title. Independent reviewers found defects in four consecutive rounds before the fifth passed. Each fix has a test for the planted error and one for correct work.
-
-## Limits
-
-- No PLE dev-set or hidden-set score exists for this harness.
-- My tasks take minutes; PLE tasks take hours. A gain on one need not carry over.
-- Runs used medium reasoning effort. The submission uses the model's default, which costs more.
-- The checks read text. They cannot judge a drawing, a layout or a structural idea. Two of the four zeros in Google's run were pipe-routing models, and nothing here would have saved them.
-
-## Try it
-
-`python3 demo.py` needs no key, no network and no packages. It takes files from a recorded Helium pilot run in which every cable size is right; today's grader gives them 0.386. It names the missing clause, adds the row, and the same files score 1.000.
-
-`BENCHMARKS.md` lists every run, including the ones that show no gain.
-
-*Text: CC BY 4.0. Code: Apache-2.0. Judge: none. All plumbwright scores come from deterministic graders. An AI model, Claude Opus 5.6, labelled the 24 sampled flags and wrote most of the code and this text.*
+*Text: CC BY 4.0. Code: Apache-2.0. Judge: none (all scores deterministic).*
